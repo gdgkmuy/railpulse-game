@@ -1,0 +1,1382 @@
+<!DOCTYPE html>
+<!--
+╔══════════════════════════════════════════════════════════════╗
+║  铁脉 · RAIL DISPATCH LAB  |  综合高速铁路调度学习仿真  v1.0   ║
+╚══════════════════════════════════════════════════════════════╝
+游戏说明（2026-12-28 公开资料核查版）
+打开本单文件即可离线运行；没有外部依赖、真实铁路系统接口或后台。
+本程序是教学/娱乐性质的离线概念仿真，不是国铁授权培训软件，不能用于真实行车指挥。
+线路、局界、车次号、股道、闭塞长度、时刻表、车辆编组/座席/加减速、岗间回执时延、
+事件时间窗、处置分值、天气分级、10/30/60分钟晚点提示均为明确的仿真假设。
+真实站细、动车组运用细则、调度命令完整格式、CTCS/CTC/联锁安全逻辑细节未取得现行完整授权文本；
+不冒充真实岗位作业流程。所有危险操作均硬联锁拒绝；考核中的“红线失败”不等于真实事故认定。
+
+上手：接班核验→选择模式和区段→开始班次，默认10×。点击车次、站、区间查看并办理教学进路。
+自律开关自动申请安全进路；非常站控制仅表现权限移交和保护状态，不模仿真实设备强制操作。
+运行图可拖动未发生的计划点，需生成计划变更命令、签收全部回执、审核并生效。
+事件台按“报告/保护→协同→客运→确认→恢复”推进；命令必须编辑登记、下发、等待回执、
+二次审核方可生效，不能绕过。现场人员/设备状态由仿真产生，绝非实际授权。
+客调查看候车与座席、晚点公告、限售、广播、重点旅客、旅客自主退/改签队列。
+动车调度管理车底、接续、热备、检修，施工台管理天窗/占用防护/销记，局界交接需预报及核对。
+结束班次生成成绩与完整日志，可下载 JSON/文本报告，自动本地存档。
+模式：教学、自由沙盘、预置考核、复合压力推演；教学允许联锁拒绝后继续，考核红线终止。
+
+公开参考（见内置“依据与边界”页面，可查链接）：
+交通运输部《铁路旅客运输规程》（2022年第37号，2023-01-01施行）；
+12306《国铁集团铁路旅客运输规程》（公开文本自2026-06-01施行），尤其第33、50、51、52条；
+国家铁路局《高速铁路安全防护管理办法》《铁路营业线施工安全管理办法》(2021-12-01施行)、
+《铁路安全风险分级管控和隐患排查治理管理办法》、2026年《铁路交通重大事故隐患判定标准》；
+2022年发布的《CTCS-3级列控系统总体技术要求》公告，2013《铁路主要技术政策》作为技术背景；
+国铁集团官方微信经新华社转载的2026-12-28新运行图与新车次编码信息；
+国家铁路局公开索引：《铁路运输调度规则（高速铁路部分）》铁总运〔2017〕128号、
+《车站行车工作细则编制规则》铁总运〔2017〕174号、《铁路动车组运用维修规则》铁总运〔2017〕238号。
+上述索引只验证书名/公开索引，未验证其全部现行条款；2006年旧版技规非现行高速铁路全文，不据其冒充现行规定。
+车型速度依据中车公开产品资料；所有车型定员、曲线、兼容性只用于本虚构线路。
+
+结构：CSS/UI→CONFIG/数据源→仿真引擎（时间与行车、资源、客运、命令、事件）→界面与测试。
+-->
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>铁脉 · 山海调度 | RAILPULSE</title>
+<style>
+:root{--bg:#071019;--panel:#0f1c29;--panel2:#132334;--line:#25384b;--line2:#30495c;--txt:#dce9f2;--muted:#8fa6ba;--teal:#53dec5;--blue:#6aa5ff;--gold:#ffc267;--red:#ff6d79;--green:#72dda6;--purple:#ba9cef;--ink:#01080d;--shadow:0 12px 38px #0005;font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 20% 0,#142b3d 0,#071019 53%);color:var(--txt);font-size:13px;min-height:100vh}button,input,select,textarea{font:inherit}button{color:var(--txt);background:#162a3a;border:1px solid #345065;border-radius:7px;cursor:pointer;padding:8px 12px;transition:.15s;white-space:nowrap}button:hover:not(:disabled){background:#203e50;border-color:var(--teal)}button:disabled{opacity:.38;cursor:not-allowed}.primary{color:#0a2225;background:var(--teal);font-weight:800;border-color:#63e7cb}.primary:hover:not(:disabled){background:#a2ffda;color:#0a2225}.danger{background:#592936;border-color:#b34d5d;color:#ffb3b9}.warn{background:#513d25;border-color:#966e3c;color:#ffdc8d}.ghost{background:transparent}.small{font-size:11px;padding:5px 8px}.tag,.chip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line2);border-radius:4px;padding:3px 7px;color:var(--muted);font-size:11px;white-space:nowrap}.tag.good{color:#7cf0c7;border-color:#397665;background:#102c28}.tag.bad{color:#ff9ba1;background:#3e2028;border-color:#8b4050}.tag.warn{color:#ffd37e;background:#3e3322;border-color:#8a693d}.tag.blue{color:#91cfff;background:#132c49;border-color:#345b84}
+header{height:66px;position:sticky;top:0;z-index:30;padding:10px 18px;display:flex;align-items:center;justify-content:space-between;gap:16px;background:#0a1521f7;border-bottom:1px solid var(--line);backdrop-filter:blur(12px)}.brand{display:flex;align-items:center;gap:12px;min-width:245px}.brand-mark{width:42px;height:42px;display:grid;place-items:center;background:linear-gradient(120deg,#377c92,#17344b);border:1px solid #5fadc1;border-radius:10px;font-size:24px;color:#afffe5}.brand h1{font-size:19px;margin:0;letter-spacing:2px}.brand p{margin:2px 0;font-size:10px;color:#8caabe;letter-spacing:1px}.headmid{display:flex;align-items:center;gap:14px}.clock{font:700 24px/1.2 ui-monospace,Consolas,monospace;letter-spacing:1px;color:var(--teal);min-width:116px}.ctl{display:flex;gap:4px;align-items:center}.ctl button.active{background:#1e5362;color:#c2fff1;border-color:var(--teal)}.headright{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.subhead{padding:9px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);background:#102030}.notice{font-size:11px;color:#ffd49b;line-height:1.4}.app{display:grid;grid-template-columns:188px minmax(0,1fr) 324px;gap:13px;padding:13px 15px 20px;max-width:1920px;margin:auto}.sidebar{display:flex;flex-direction:column;gap:8px;min-width:0;position:sticky;top:112px;align-self:start}.navbtn{display:flex;justify-content:space-between;align-items:center;width:100%;background:#0e1b28;border:1px solid #263c50;border-left:3px solid #263c50;text-align:left;padding:12px 10px;border-radius:6px;font-size:12px}.navbtn.active{background:#153647;border-left-color:var(--teal);color:#b3ffee;border-color:#326374}.navbtn span:first-child{display:flex;align-items:center;gap:9px}.navbtn em{font-style:normal;font:11px ui-monospace;color:#92bdd3}.navlabel{font-size:10px;color:#7797ab;letter-spacing:1.7px;padding:12px 7px 3px}.main{min-width:0;display:flex;flex-direction:column;gap:13px}.right{min-width:0;display:flex;flex-direction:column;gap:13px}.card{background:linear-gradient(140deg,#122231,#0c1824);border:1px solid #2a3e50;border-radius:10px;box-shadow:var(--shadow);overflow:hidden}.cardhead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:13px 15px;background:#152838;border-bottom:1px solid #2b4355}.cardhead h2{margin:0;font-size:14px;font-weight:750;letter-spacing:.2px;display:flex;align-items:center;gap:8px}.cardhead h2:before{content:"";width:4px;height:15px;background:var(--teal);border-radius:3px}.body{padding:13px 15px}.sub{font-size:11px;line-height:1.55;color:var(--muted)}.muted{color:var(--muted)}.mono{font-family:ui-monospace,Consolas,monospace}.railtext{font-size:11px;color:#93b9d4}.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.stat{background:linear-gradient(135deg,#172b3a,#101e2b);border:1px solid #2a465b;border-radius:8px;padding:10px 11px;min-width:0}.stat small{color:var(--muted);font-size:10px;display:block}.stat strong{font:700 21px ui-monospace,Consolas,monospace;color:var(--teal);display:block;margin:5px 0 1px}.stat strong.red{color:#ff858d}.stat strong.gold{color:#ffd485}.stat i{font:10px system-ui;color:#81a2b9;font-style:normal}.tabbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.tabbar button.active{background:#1f5360;border-color:#59ceb4}.panel-title{font-size:13px;margin:13px 0 6px;color:#c3e1f0}.mapwrap{overflow-x:auto;background:#071521;border-bottom:1px solid var(--line);scrollbar-color:#345b6c #0d1c29}.mapwrap svg{width:100%;min-width:800px;display:block;height:auto}.legend{display:flex;gap:12px;flex-wrap:wrap;padding:9px 13px;color:var(--muted);font-size:10px}.legend i{width:11px;height:5px;display:inline-block;margin-right:5px;border-radius:1px}.svgclick{cursor:pointer;transition:.1s}.svgclick:hover{filter:drop-shadow(0 0 5px #8bffdf);opacity:.9}.rungraph{overflow:auto;background:#091520}.rungraph svg{width:100%;min-width:780px;display:block;touch-action:none}.tablewrap{overflow-x:auto}.tablewrap table{width:100%;border-collapse:collapse;min-width:580px;font-size:11px}th{text-align:left;color:#a4bfd2;font-weight:650;background:#1b3040;border-bottom:1px solid #385065;padding:10px 9px;white-space:nowrap;position:sticky;top:0}td{border-bottom:1px solid #223a4c;padding:9px;vertical-align:middle}tr:hover td{background:#1a314258}td .id{font-weight:700;color:#83dbff}.selected td{background:#23475b88}.btnrow{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.form{display:grid;gap:9px}.form label{font-size:11px;color:#a6c2d2;display:grid;gap:4px}select,input[type=text],input[type=number],textarea{width:100%;padding:9px 10px;background:#0b1926;border:1px solid #345069;color:var(--txt);border-radius:6px;outline:none}select:focus,input:focus,textarea:focus{border-color:var(--teal)}textarea{min-height:80px;resize:vertical}.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.kv{display:grid;grid-template-columns:94px 1fr;gap:10px;align-items:center;font-size:12px;margin:8px 0}.kv span:first-child{color:var(--muted)}.divider{height:1px;background:#294354;margin:12px 0}.badge{display:inline-block;font-size:10px;color:#94d4fa;background:#143049;border:1px solid #325b78;padding:3px 5px;border-radius:4px}.badge.red{color:#ff8e99;border-color:#8a4551;background:#351c26}.badge.gold{color:#ffd179;border-color:#7c6039;background:#382c1c}.badge.green{color:#82e8b2;border-color:#3d7a61;background:#14362d}.stack{display:flex;flex-direction:column;gap:8px}.event{border:1px solid #35516a;border-left:4px solid #6ca6f3;border-radius:7px;padding:10px;background:#13283a;line-height:1.55}.event.red{border-left-color:var(--red);background:#30212e}.event.gold{border-left-color:var(--gold);background:#2b2a23}.event h3{font-size:13px;margin:0 0 5px}.event .sub{margin:4px 0}.steps{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0}.step{font-size:10px;color:#7f99ad;padding:5px 7px;border:1px solid #33516a;border-radius:4px}.step.done{color:#99e5ba;background:#1b3b33;border-color:#35644d}.step.now{color:#ffdb92;border-color:#a57a37;background:#4a3922}.alertrow{display:flex;gap:8px;padding:9px 8px;border-radius:5px;border-bottom:1px solid #233c4d;align-items:flex-start;line-height:1.5}.alertrow b{white-space:nowrap;font-size:10px;min-width:34px;letter-spacing:.1px}.alertrow.red b{color:var(--red)}.alertrow.gold b{color:var(--gold)}.alertrow.blue b{color:#94bfef}.alertrow.green b{color:var(--green)}.alertrow time{color:#7897a8;font:10px ui-monospace;white-space:nowrap}.alertrow div{flex:1;overflow-wrap:anywhere;font-size:11px}.scroll{max-height:405px;overflow:auto;scrollbar-color:#3b596a #0a1822}.bigscroll{max-height:640px;overflow:auto;scrollbar-color:#3b596a #0a1822}.bar{height:7px;border-radius:4px;background:#203645;overflow:hidden;min-width:50px}.bar b{display:block;height:100%;background:linear-gradient(90deg,#34869e,#62e6c2);border-radius:4px}.bar.bad b{background:linear-gradient(90deg,#bc7050,#ff7f7f)}.cardgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.stationtile{border:1px solid #385365;border-radius:8px;padding:12px;background:#0e2030}.stationtile h3{font-size:14px;margin:0 0 8px}.inline-note{background:#1b2d39;border:1px solid #486072;border-radius:6px;color:#c4d8df;padding:10px;line-height:1.6;font-size:11px}.warnnote{background:#3a2c20;border-color:#8c653c;color:#ffd6a0}.ref li{margin:7px 0;line-height:1.55;font-size:12px}.ref a{color:#91d9ff}.keyhint{font-size:10px;color:#7e9aac}.toasts{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:100;display:flex;flex-direction:column;gap:8px;pointer-events:none;max-width:90vw}.toast{background:#193c4b;color:#c7fff0;border:1px solid #48918f;box-shadow:0 7px 30px #0009;padding:12px 18px;border-radius:8px;font-size:12px;line-height:1.5}.toast.error{background:#4d2932;color:#ffc3cd;border-color:#b95469}.modaloverlay{position:fixed;inset:0;background:#000b;backdrop-filter:blur(4px);z-index:90;display:grid;place-items:center;padding:18px;overflow:auto}.modaloverlay[hidden]{display:none}.modal{width:min(760px,100%);max-height:92vh;overflow:auto;box-shadow:0 20px 65px #000c;background:#102132;border:1px solid #426276;border-radius:14px}.modal .body{padding:20px}.modal .cardhead{padding:16px 20px}.checkbox{display:flex!important;grid-template-columns:none!important;align-items:center;gap:9px!important;line-height:1.45}.checkbox input{accent-color:#4cd6b5;width:16px;height:16px}.introhero{padding:16px;background:linear-gradient(130deg,#1d4655,#0f2538);border:1px solid #3b6674;border-radius:10px;margin-bottom:14px}.introhero h1{margin:0;font-size:29px;letter-spacing:3px}.introhero p{color:#b5d3df;line-height:1.55;max-width:620px}.reportbox{white-space:pre-wrap;line-height:1.75;font-family:ui-monospace,Consolas,monospace;font-size:11px;padding:12px;background:#071722;border:1px solid #2d4556;border-radius:6px}.rel{position:relative}.pill{background:#204252;border:1px solid #3b7480;border-radius:20px;padding:5px 10px;color:#b4f3e7;font-size:11px}.empty{padding:18px;color:#85a6ba;text-align:center}.hidden{display:none!important}.right .body{padding:11px 12px}.right .cardhead{padding:11px 12px}.right .cardhead h2{font-size:13px}.right .kv{grid-template-columns:85px 1fr}.screenreader{position:absolute;left:-9999px}.kbd{display:inline-block;border:1px solid #587184;background:#102332;padding:1px 4px;font-size:10px;border-radius:3px}
+@media(max-width:1200px){.app{grid-template-columns:155px minmax(0,1fr) 270px;gap:8px;padding:10px}.headright button{padding:6px 8px}.brand{min-width:180px}.stats{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:950px){header{height:auto;flex-wrap:wrap;padding:10px}.app{grid-template-columns:minmax(0,1fr);padding:8px}.sidebar{position:static;flex-direction:row;flex-wrap:wrap}.navbtn{width:auto;padding:8px;font-size:11px}.navlabel{display:none}.right{display:grid;grid-template-columns:1fr 1fr}.right .card:last-child{grid-column:1/-1}.headright{margin-left:auto}.subhead{flex-wrap:wrap}.stats{grid-template-columns:repeat(5,1fr)}}
+@media(max-width:620px){.right,.grid2,.grid3,.cardgrid{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}.headmid{gap:6px}.clock{font-size:19px;min-width:90px}.brand{min-width:200px}.modal .body{padding:13px}.navbtn em{display:none}.headright{margin-left:0}}
+/* 铁脉·山海线 — 游戏美术层。数据面板仍可从专业模式打开。 */
+:root{--bg:#101e24;--panel:#182b32;--panel2:#243a3e;--line:#405858;--line2:#4e6663;--txt:#f0f1df;--muted:#a9bcb4;--teal:#b9ead2;--blue:#84bad1;--gold:#f5c779;--red:#f1948c;--green:#a9ddaa;--purple:#c4a7d5;--shadow:0 12px 30px #0b161d45}
+body{background:radial-gradient(ellipse at 42% -10%,#3d6261 0,#182c32 35%,#0d1b21 95%);color:var(--txt);font-family:"Microsoft YaHei UI","Microsoft YaHei","PingFang SC",system-ui,sans-serif}
+header{height:76px;padding:12px 25px;background:#172a30f5;border-color:#4d6662;box-shadow:0 6px 22px #0002}
+.brand-mark{width:49px;height:49px;border-radius:14px;background:linear-gradient(150deg,#f6ca7a,#b27d50);color:#203738;border:1px solid #f8db9e;box-shadow:0 4px 16px #efbc6340;font-size:27px;transform:rotate(-4deg)}
+.brand h1{font-size:21px;letter-spacing:5px;color:#fff2c7;font-weight:900}.brand p{color:#a8bdb5;font:10px ui-monospace,monospace;letter-spacing:2px}
+.clock{color:#fae2a9;font-size:24px;text-shadow:0 2px 15px #ebc67a33}.ctl{border-radius:10px;padding:4px;background:#0d2025}.ctl button{border-color:transparent;background:transparent}.ctl button.active{background:#33564f;border-color:#81bca4;color:#d9fae1}#pause{background:#f2ca7f!important;color:#253a36;border-color:#e8b870;font-weight:800}
+button{border-color:#52706d;background:#263f41;color:#f4f1dd;border-radius:8px;padding:8px 12px;font-weight:650}button:hover:not(:disabled){background:#365f55;border-color:#e4cc92;transform:translateY(-1px)}.primary{background:#c0e6c9!important;color:#173c36!important;border-color:#b0e5c3;font-weight:900}.primary:hover:not(:disabled){background:#e0f7dc!important}.warn{background:#5d4932;border-color:#ad8651;color:#ffe0a7}.danger{background:#5b373b;border-color:#b16566;color:#ffd3c5}.ghost{background:transparent}.subhead{padding:9px 25px;background:#213b3d;border-bottom:1px solid #47615c}.notice{color:#b6c9b8;font-size:10px}
+.app{max-width:1900px;padding:15px 20px 25px;grid-template-columns:145px minmax(0,1fr) 310px;gap:14px}.sidebar{top:130px;gap:8px}.navlabel{font-size:9px;color:#9daf9d;letter-spacing:2.5px;padding:12px 9px 4px}.navbtn{background:#22383b;border:1px solid #4a625e;border-left:3px solid #4a625e;border-radius:10px;padding:13px 10px;color:#e4e9cf;font-size:11px;line-height:1.25;box-shadow:0 4px 18px #0002}.navbtn.active{background:#d9e0b9;color:#263f39;border-color:#e4ddaf;border-left-color:#f2c677;box-shadow:0 4px 16px #f1cc7a30}.navbtn.active em{color:#415c51}.navbtn b{font-size:17px;color:inherit}.navbtn em{color:#a5d7bf}
+.card{background:linear-gradient(150deg,#233b3f,#172d33);border-color:#4b6461;border-radius:13px;box-shadow:var(--shadow)}.cardhead{background:#2e4547;border-color:#4a6560;padding:12px 15px}.cardhead h2{font-weight:800;color:#eae6cc;font-size:13px;letter-spacing:.4px}.cardhead h2:before{background:#e4b96e;width:4px}.tag{border-color:#57716c;color:#c0cebb}.tag.good{background:#274840;border-color:#719886;color:#d9f8d8}.tag.blue{background:#2b475a;border-color:#66858b;color:#bddeef}.tag.warn,.badge.gold{background:#594934;color:#ffe5b1;border-color:#a58c63}.tag.bad,.badge.red{background:#5d3737;color:#ffd3c5;border-color:#9a5e58}.badge{background:#2a5758;color:#ceebda;border-color:#688b7d}.badge.green{background:#2c503d;color:#d8f5d8}.pill{background:#405956;color:#fff2cc;border-color:#829783}
+.stat{background:linear-gradient(135deg,#304949,#1e323a);border-color:#526965;border-radius:11px}.stat strong{color:#f0d7a0}.stat small{color:#bbc9ba}.bar{background:#36524d}.bar b{background:linear-gradient(90deg,#7cae87,#d7eab0)}.event{background:#28454a;border-color:#617b72;border-left-color:#80c9ba;border-radius:9px}.event.gold{background:#4a4133;border-color:#87765a;border-left-color:#e7ba79}.event.red{background:#4c3839;border-color:#8a5b57;border-left-color:#e29a8b}.inline-note{background:#30474a;border-color:#60776e;color:#dce6d4}.warnnote{background:#4b3d30;border-color:#94795a;color:#ffe1b0}th{background:#36514e;color:#e5e8d1;border-color:#5c7770}td{border-color:#37534f}tr:hover td{background:#3956508c}td .id{color:#bfe4cf}.alertrow{border-color:#405b56}.modaloverlay{background:#0a191fcb;backdrop-filter:blur(9px)}.modal{background:#233d42;border-color:#799184;border-radius:20px;box-shadow:0 30px 90px #0009}.modal .cardhead{background:#324b49}.modal .body{padding:20px}
+input[type=text],input[type=number],select,textarea{background:#132c34;border-color:#5c7871;color:#f2eed9;border-radius:8px}.sub{color:#b4c5b6}.muted{color:#adbfaf}.stationtile{background:#213e40;border-color:#5c776b}.reportbox{background:#132c31;border-color:#53716a}
+.game-headline{display:flex;justify-content:space-between;align-items:flex-end;gap:15px;margin:0 2px 7px}.game-headline .eyebrow{font:700 10px ui-monospace,monospace;color:#e6cb99;letter-spacing:3px;margin-bottom:6px}.game-headline h2{font-size:25px;letter-spacing:2px;margin:0;color:#f8eed0;line-height:1.1}.game-headline .meta{font-size:11px;color:#bed2be;margin-top:7px}.game-headline .chapter{background:#41645d;border:1px solid #8baf89;color:#e9f1d1;border-radius:20px;padding:8px 13px;font-size:11px;white-space:nowrap}
+.game-hud{display:grid;grid-template-columns:1.1fr 1fr 1fr 1fr;gap:9px;margin:0 0 2px}.game-stat{display:flex;gap:8px;align-items:center;padding:11px 12px;border:1px solid #56786a;border-radius:11px;background:linear-gradient(135deg,#34564f,#213e40);min-width:0}.game-stat .symbol{display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:#172e33;color:#f0d6a0;font-size:17px}.game-stat .value{font-size:20px;font-family:ui-monospace,monospace;font-weight:900;color:#eef0ca;line-height:1.1}.game-stat .caption{font-size:9px;color:#b3c8b3;margin-top:4px;white-space:nowrap}.game-stat.alert .value{color:#ffc589}
+.world-shell{position:relative;border-radius:15px;overflow:hidden;border:1px solid #a0b69a;box-shadow:0 10px 30px #0006;background:#8fbeb1}.world-shell svg{width:100%;height:auto;display:block;aspect-ratio:1.86}.world-label{position:absolute;top:13px;left:14px;z-index:2;pointer-events:none;display:flex;gap:7px;align-items:center;background:#143538c9;padding:7px 10px;border-radius:10px;color:#f5e5c0;border:1px solid #d1dfb765;backdrop-filter:blur(5px);font-size:10px;letter-spacing:.7px}.world-label b{font-size:12px}.map-legend{position:absolute;bottom:11px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:center;gap:7px;pointer-events:none}.map-legend .lg{background:#14393bda;padding:7px 10px;border:1px solid #b2ce9569;border-radius:8px;display:flex;gap:11px;flex-wrap:wrap;color:#e4e9cf;font-size:10px}.map-legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}.map-legend .map-tip{background:#244b46de;padding:6px 9px;border-radius:8px;color:#ffedba;font-size:10px}.mapclick{cursor:pointer;transition:.15s;transform-box:fill-box;transform-origin:center}.mapclick:hover{filter:drop-shadow(0 0 7px #fff2b2);opacity:.96}.train-piece{transition:transform .4s linear}.train-flag{pointer-events:none}.world-route{filter:drop-shadow(0 1px 1px #203a3955)}.map-cloud{animation:cloudDrift 20s ease-in-out infinite alternate;transform-origin:center}.map-pulse{animation:mapPulse 2s ease-in-out infinite}.weather-note{animation:mapPulse 2.7s ease-in-out infinite}
+@keyframes cloudDrift{from{opacity:.38;transform:translate(0,0)}to{opacity:.65;transform:translate(22px,-2px)}}@keyframes mapPulse{0%,100%{opacity:.7}50%{opacity:1}}
+.game-bottom{display:grid;grid-template-columns:1.3fr 1fr;gap:11px}.game-train-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.train-card{padding:10px;border:1px solid #5e7c70;background:linear-gradient(130deg,#3c5b53,#2a4544);border-radius:10px;cursor:pointer;position:relative;overflow:hidden}.train-card:hover,.train-card.chosen{border-color:#e2d18b;background:#50685b}.train-card .train-top{display:flex;align-items:center;justify-content:space-between;gap:5px}.train-card .train-code{font-family:ui-monospace,monospace;font-weight:900;font-size:17px;color:#fff0c5}.train-card .route-info{margin:5px 0;color:#c6d9c5;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.train-card .train-speed{display:flex;justify-content:space-between;gap:5px;color:#e0e6cb;font-size:10px}.train-card .bar{height:4px;margin-top:6px}.game-news{display:flex;gap:9px;align-items:flex-start;border-bottom:1px solid #55746b;padding:9px 0;color:#dce9d3;font-size:11px;line-height:1.6}.game-news:last-child{border:0}.news-icon{width:26px;height:26px;border-radius:8px;background:#45685a;display:grid;place-items:center;color:#f4d49c;flex-shrink:0}.game-news b{color:#f1dfaa}.game-news time{font:10px ui-monospace,monospace;color:#b1c9b7}
+.mission-card{border:1px solid #6f9a83;background:linear-gradient(135deg,#426c5a,#2a4c45);padding:13px;border-radius:11px;margin-bottom:10px}.mission-card .mission-eyebrow{color:#e8d9a3;letter-spacing:2px;font-size:9px;font-weight:800}.mission-card .mission-title{color:#fff2ca;font-size:16px;font-weight:900;margin:5px 0}.mission-card .mission-sub{font-size:11px;color:#cfe3c4;line-height:1.5}.mission-progress{height:7px;background:#223e35;border-radius:5px;overflow:hidden;margin:9px 0}.mission-progress b{display:block;height:100%;background:linear-gradient(90deg,#8bc3a3,#f0d88a);transition:width .3s;border-radius:5px}.quest{display:grid;grid-template-columns:24px 1fr auto;gap:7px;align-items:center;padding:9px 0;border-bottom:1px solid #47665d;font-size:11px}.quest:last-child{border:none}.quest-icon{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;border:1px solid #95ab84;color:#f0de9e;background:#314d46}.quest.done .quest-icon{background:#d7e3ae;color:#305443;border:1px solid #efedc5}.quest b{color:#e7ebd2;line-height:1.4}.quest small{color:#a9c2ad;display:block;margin-top:2px;line-height:1.4;font-size:10px}.quest .counter{font:10px ui-monospace,monospace;color:#e6d59c;white-space:nowrap}
+.game-actor{display:grid;grid-template-columns:42px 1fr;gap:10px;padding:10px;border:1px solid #869b78;border-radius:12px;background:linear-gradient(130deg,#425a4d,#334c44);align-items:center}.avatar{width:42px;height:42px;display:grid;place-items:center;background:#d7dbb0;border:2px solid #f4e8b0;color:#32574e;border-radius:13px;font-size:22px}.game-actor .actor-title{font-weight:900;color:#ffedb6;font-size:13px}.game-actor .actor-sub{color:#cfe1c5;font-size:10px;line-height:1.5;margin-top:3px}
+.game-action-card{padding:12px;border:1px solid #698b79;background:#2c4c48;border-radius:12px;margin:10px 0}.game-action-card .action-title{font-size:18px;font-weight:900;color:#f9e6a9}.game-action-card p{margin:6px 0;color:#c8dcc5;font-size:11px;line-height:1.5}.game-action-card .btnrow{margin-top:10px}.game-action-card .btnrow button{font-size:11px}.game-event{border:1px solid #b9a176;background:linear-gradient(145deg,#666044,#4a493b);border-radius:11px;padding:10px;margin:8px 0}.game-event.hot{border-color:#ba7d6c;background:linear-gradient(145deg,#674641,#493d38)}.game-event h4{margin:0 0 5px;color:#ffe2b7;font-size:12px}.game-event p{font-size:11px;line-height:1.45;color:#e4d5b9;margin:5px 0}.game-event .btnrow{margin-top:6px}
+.cover-art{position:relative;border-radius:15px;overflow:hidden;aspect-ratio:2.1;background:#476e6a;border:1px solid #a1b598;margin-bottom:14px}.cover-art svg{width:100%;height:100%;display:block}.cover-title{position:absolute;left:7%;top:17%;color:#fff3c8;text-shadow:0 3px 10px #17352d85}.cover-title .cover-kicker{font-size:10px;font-weight:700;letter-spacing:4px;color:#fcdfa9}.cover-title h1{margin:4px 0;font-size:clamp(27px,5vw,65px);font-weight:950;letter-spacing:7px;line-height:1.1}.cover-title p{letter-spacing:3px;font-size:12px;font-weight:650;margin:6px 0;color:#f0edd0}.cover-title .cover-chip{display:inline-flex;margin-top:10px;padding:5px 10px;border-radius:20px;background:#294f49bd;border:1px solid #d3e6b1aa;font-size:10px;letter-spacing:1px}
+.mode-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.mode-card{white-space:normal;text-align:left;min-height:90px;background:linear-gradient(140deg,#43634f,#284746);border:1px solid #6c8b77;position:relative;padding:10px;border-radius:10px}.mode-card.active{border-color:#f7d48e;box-shadow:0 0 0 2px #f4d3854d;background:linear-gradient(145deg,#6c8059,#35564b)}.mode-card b{font-size:14px;color:#f9edc2;display:block;margin:4px 0}.mode-card span{font-size:10px;color:#d9e7ca;line-height:1.4}.mode-card .mode-icon{font-size:20px;display:block}
+.check-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}.check-grid .checkbox{padding:9px 10px;border:1px solid #708b77;border-radius:8px;background:#314d47;font-size:10px}.check-grid .checkbox:has(input:checked){background:#4d6950;border-color:#b8cf99;color:#f3f6cf}.launch-button{padding:13px 20px!important;min-width:170px;font-size:14px;background:linear-gradient(110deg,#f3d28c,#dfb16d)!important;color:#253c32!important;border-color:#f9dfaa!important;font-weight:900;box-shadow:0 8px 20px #d4ac5a24}.launch-button:hover{background:#ffe6b1!important}.medal{display:grid;grid-template-columns:85px 1fr;gap:17px;align-items:center;padding:23px;border-radius:14px;background:linear-gradient(145deg,#637d5d,#31554c);border:1px solid #a0b88d;margin:0 0 14px}.medal .medal-icon{display:grid;place-items:center;width:80px;height:80px;border-radius:50%;font-size:45px;color:#3d5740;background:radial-gradient(circle,#f9e4a4,#dfb06b);border:4px solid #fce6ac;box-shadow:0 5px 20px #0b292970}.medal h2{font-size:24px;color:#ffedc0;margin:0}.medal p{color:#dce9c9;margin:6px 0}.medal.still{background:linear-gradient(140deg,#3b6258,#2a4848)}
+@media(max-width:1200px){.app{grid-template-columns:122px minmax(0,1fr) 265px;padding:12px;gap:9px}.sidebar .navbtn{padding:11px 7px}.game-stat{padding:8px}.game-stat .symbol{width:27px;height:27px}.game-stat .value{font-size:16px}.world-shell svg{aspect-ratio:1.7}.game-bottom{grid-template-columns:1fr}.game-news{padding:7px 0}}
+@media(max-width:950px){.app{grid-template-columns:1fr}.sidebar{flex-direction:row;flex-wrap:wrap;position:static}.navbtn{width:auto}.game-bottom{grid-template-columns:1fr 1fr}.world-shell svg{aspect-ratio:1.86}.right{display:grid;grid-template-columns:1fr 1fr}header{height:auto}.map-legend .map-tip{display:none}}
+@media(max-width:620px){.game-hud{grid-template-columns:1fr 1fr}.game-bottom,.right{grid-template-columns:1fr}.mode-cards{grid-template-columns:1fr 1fr}.world-shell svg{min-width:650px}.world-shell{overflow-x:auto}.cover-title h1{font-size:30px}.cover-title p{font-size:9px}.check-grid{grid-template-columns:1fr}.map-legend{display:none}.game-headline h2{font-size:21px}.game-headline .chapter{font-size:9px}}
+
+</style></head>
+<body>
+<header><div class="brand"><div class="brand-mark">⇆</div><div><h1>铁脉 · 山海调度</h1><p>RAILPULSE / A RAILWAY JOURNEY</p></div></div><div class="headmid"><div class="clock" id="clock">06:50:00</div><div class="ctl"><button id="pause" data-action="pause">▶ 开始</button><button data-action="speed" data-v="1">1×</button><button data-action="speed" data-v="5">5×</button><button data-action="speed" data-v="10">10×</button></div><span id="runbadge" class="tag">待接班</span></div><div class="headright"><button data-action="audio" id="audiobtn">音效：关</button><button data-action="save">保存</button><button data-action="export">存档导出</button><button data-action="end" class="warn">交班 / 成绩</button><button data-action="new">新班次</button></div></header>
+<div class="subhead"><div id="scope"><span class="pill">演练线路</span> <span class="muted">尚未接班</span></div><span class="notice">⚠ 全部线路及作业参数为教学仿真，不接入真实设备，不作为现场指挥依据。</span></div>
+<main class="app"><aside class="sidebar" id="nav"></aside><section class="main" id="main"></section><aside class="right" id="right"></aside></main>
+<div id="modal" class="modaloverlay" hidden><div class="modal" id="modalContent"></div></div><div class="toasts" id="toasts"></div><input id="importFile" type="file" accept=".json,application/json" hidden>
+<script>
+"use strict";
+// ================================================================
+// 1. 公开依据、例示线路、训练参数。此处无真实站场数据或设备接口。
+// ================================================================
+const VERSION=3, KEY="railpulse_game_v3", START=6*3600+50*60;
+const SOURCES=[
+["国家铁路局：铁路安全管理条例","https://source.nra.gov.cn/jglz/sbjg/fgsb/202204/t20220405_292241.shtml","安全主体责任、设施与人员合规。"],
+["高速铁路安全防护管理办法（2020）","https://www.nra.gov.cn/xxgk/gkml/ztjg/gfzd/bmgz/202207/t20220719_328628.shtml","防灾监测、预警、风险处置。"],
+["铁路运输调度规则（高速铁路部分）公开索引","https://www.nra.gov.cn/jglz/fgzd/gfwj/201802/t20180222_336820.shtml","核实铁总运〔2017〕128号及出版信息；不是全文，不能据此确认内部现行细则。"],
+["车站行车工作细则编制规则公开索引","https://www.nra.gov.cn/jglz/fgzd/gfwj/201802/t20180222_336821.shtml","核实铁总运〔2017〕174号索引，站细须结合实际，游戏使用虚构站场。"],
+["铁路动车组运用维修规则公开索引","https://www.nra.gov.cn/jglz/fgzd/gfwj/201803/t20180302_336852.shtml","核实铁总运〔2017〕238号索引；交路、检修时长为模型。"],
+["CTCS-3级列控系统总体技术要求发布公告（2022）","https://www.nra.gov.cn/xwzx/xwxx/xwlb/202211/t20221101_338731.shtml","列控系统角色；模型不实现真实报文、许可协议或安全计算平台。"],
+["铁路主要技术政策（2013，历史技术背景）","https://source.nra.gov.cn/xxgk/gkml/ztjg/gfzd/bmgz/202206/t20220624_327442.shtml","CTC、CTCS、自动闭塞、计算机联锁技术背景，非现行高铁技规全文。"],
+["铁路营业线施工安全管理办法（2021）","https://www.nra.gov.cn/xxgk/gkml/ztjg/gfzd/gfxw/zuti/jgzf/202110/t20211013_327690.shtml","计划、天窗、登销记、施工后确认放行、安全防护。"],
+["施工安全管理办法解读","https://www.nra.gov.cn/xxgk/gkml/ztjg/gfzd/zcjd/202204/t20220405_280621.shtml","全过程管理、开通确认与协调。"],
+["交通运输部：铁路旅客运输规程（2022年第37号）","https://xxgk.mot.gov.cn/jigou/fgs/202211/t20221117_3710710.html","自2023-01-01施行；运输合同、服务、应急与退改签框架。"],
+["12306：国铁集团铁路旅客运输规程（2026-06-01施行）","https://kyfw.12306.cn/otn/gonggao/saleTicketMeans.html","第33、50-52条：铁路责任/特殊情形安置、未乘区段退款、晚点实际开车前免费退票、停运公布后30日内免费退票；不把10/30/60分钟当作退票权门槛。"],
+["12306：特殊重点旅客服务","https://kyfw.12306.cn/otn/gonggao/specialKeyPassengers.html","站车便利、引导、协助乘降与随访。"],
+["铁路交通重大事故隐患判定标准（2026）","https://www.nra.gov.cn/xxgk/gkml/ztjg/gfzd/gfxw/zuti/jgzf/202606/t20260612_351429.shtml","风险和隐患识别；硬保护、不能绕过验证。"],
+["铁路安全风险分级管控和隐患排查治理管理办法（2023）","https://www.nra.gov.cn/xxgk/gkml/ztjg/gfzd/gfxw/zuti/jgzf/202303/t20230320_340029.shtml","风险登记、管控、验证、闭环销号。"],
+["铁路交通事故应急救援和调查处理条例","https://www.nra.gov.cn/jglz/apjc/zcfg/202106/t20210624_198489.shtml","报告、核实、救援、保护证据；游戏成绩不是事故等级认定。"],
+["国家铁路局：铁路运输企业安全生产标准化规范系列标准解读（2026）","https://www.nra.gov.cn/xxgk/gkml/ztjg/bzgf/bzjd/202611/t20261117_352376.shtml","车务、调度、客运、机务、车辆、供电、工务、通信信号等协同。"],
+["中国铁路微信公众号（新华社转载，2026-12-28）","https://www.xinhuanet.com/politics/20261228/2518541012f74f568dd6ececd63acb2a/c.html","当日启用新编码：350级G、300级T、200—250级K、动集D、城际C等。模型号段/奇偶为教学号段，不冒充真实车次。"],
+["中国中车：动车组产品","https://www.crrcgc.cc/eportal/ui?pageId=715091","CR400AF/BF商业运营速度350km/h。"],
+["中国中车：CR300AF公开产品报道","https://www.crrcgc.cc/crrcgc/2021-01/28/article_C9D1A07B70164E40AD1B619C28CCA15E.html","250km/h级。"],
+["中国中车：CR200J公开产品报道","https://www.crrcgc.cc/zzs/2019-02/01/article_E2EF3A3A6B8D45FD81E5CFBC9237A3FB.html","160km/h动力集中；只用于本游戏的低速接续示例。"]
+];
+const MODE_NAMES={tutorial:"教学引导",sandbox:"自由沙盘",exam:"考核演练",disaster:"复合压力推演"};
+const LINES={
+ jinghu:{name:"京沪型 · 虚构高速干线",v:350,ctcs:"CTCS-3 概念",names:["北辰枢纽","澜河东","云栖站","平川北","青岚东","锦水站","海云枢纽"],km:[0,22,52,78,108,137,164],tracks:[8,4,6,4,6,4,8]},
+ jingguang:{name:"京广型 · 虚构高速干线",v:300,ctcs:"CTCS-3 概念",names:["中州枢纽","清河站","衡原东","石岭北","楚云枢纽","南湖站","岭南枢纽"],km:[0,24,49,75,102,128,157],tracks:[8,4,6,4,8,4,8]},
+ city:{name:"枢纽城际型 · 虚构客运网",v:200,ctcs:"CTCS-2 概念",names:["机场东","空港站","新城北","综合枢纽","新区南","大学城","滨海站"],km:[0,12,27,43,58,72,88],tracks:[6,4,4,8,4,4,6]},
+ feeder:{name:"低速接续型 · 虚构演练支线",v:160,ctcs:"低速列控概念",names:["云西枢纽","山桥站","溪谷站","林泉枢纽","松岭站","花江站","南原站"],km:[0,12,26,41,55,70,85],tracks:[6,4,4,6,4,4,6]}
+};
+// 所有容量、编组、加减速、门控/停站参数为仿真估算值，非车型真实技术手册。
+const TYPES={
+ CR400AF:{v:350,cap:560,len:208,a:.58,b:.72,door:18,dwell:110,color:"#61c9ff"},
+ CR400BF:{v:350,cap:575,len:210,a:.55,b:.70,door:20,dwell:115,color:"#6ba9ff"},
+ CR300AF:{v:250,cap:600,len:209,a:.48,b:.66,door:23,dwell:135,color:"#a0d99c"},
+ CR300BF:{v:250,cap:590,len:209,a:.46,b:.66,door:24,dwell:135,color:"#b6d9a4"},
+ CR200J:{v:160,cap:675,len:232,a:.31,b:.58,door:28,dwell:160,color:"#e6c37c"}
+};
+const SCENARIOS={
+ tutorial:{name:"教学｜一日开局",mode:"tutorial",length:70,demand:.8,events:[[4,"lateInfo"],[12,"keyPassenger"]],desc:"先完成接班核对、自动接发、局界交接、晚点通报命令。"},
+ normal:{name:"日常图定运行",mode:"sandbox",length:100,demand:1,events:[],desc:"按图运行，也可自行注入事件、创建天窗、加开、调整计划。"},
+ peak:{name:"早高峰｜客流冲击",mode:"exam",length:75,demand:1.55,events:[[3,"crowd"],[11,"lateInfo"],[21,"keyPassenger"],[36,"overcrowd"]],desc:"重点考核候车组织、限售、晚点信息和车底调配。"},
+ spring:{name:"春运｜满载与退改签",mode:"exam",length:90,demand:1.9,events:[[3,"crowd"],[8,"lost"],[14,"hvac"],[27,"lateInfo"],[44,"medical"]],desc:"兼顾运力、票务、特殊重点旅客和信息联动。"},
+ storm:{name:"暴雨｜防灾警报",mode:"exam",length:75,demand:1.1,events:[[3,"rain"],[16,"wind"],[32,"intrusion"],[45,"lateInfo"]],desc:"先保护，再协同复核，未经确认不得恢复。"},
+ fault:{name:"动车组途中故障",mode:"exam",length:85,demand:1.15,events:[[7,"traction"],[20,"door"],[35,"medical"]],desc:"保护设备异常，协调动车、机务、客运及必要的热备调配。"},
+ hub:{name:"枢纽大面积晚点",mode:"exam",length:90,demand:1.6,events:[[4,"signal"],[9,"crowd"],[20,"points"],[30,"lateInfo"],[42,"overcrowd"]],desc:"调图、股道、进路、客调并行。"},
+ work:{name:"维修天窗超时",mode:"exam",length:80,demand:1.05,events:[[3,"workLate"],[26,"power"]],desc:"协调天窗，等待区间清空、施工防护和现场销记。"},
+ handoff:{name:"跨局交接异常",mode:"exam",length:80,demand:1.1,events:[[8,"handoff"],[24,"ctc"],[38,"lateInfo"]],desc:"交接预报、列车计划和受令回执核对。"},
+ testwork:{name:"联调联试概念｜设备验证",mode:"exam",length:80,demand:.85,events:[[3,"workLate"],[18,"signal"],[33,"rbc"]],desc:"仅训练设备验证和作业闭环协调，不模拟真实动态验收或试验操作。"},
+ disaster:{name:"复合压力｜多事件并发",mode:"disaster",length:100,demand:1.75,events:[[3,"rain"],[5,"ctc"],[8,"crowd"],[12,"traction"],[18,"power"],[25,"medical"],[32,"intrusion"],[39,"workLate"],[48,"earthquake"]],desc:"多个专业并发；失效保护优先于正点。"}
+};
+// 事件仅抽象成风险闭环，不提供设备操作/解锁、真实阈值或具体救援技术步骤。
+const EDEF={
+ rain:{name:"暴雨防灾预警",scope:"seg",protect:"cap",roles:["防灾调度","工务","列车调度","相邻调度"],risk:"紧急",note:"核实监测信息和现场评估，保留预防性运行约束。",dur:130},
+ wind:{name:"大风预警",scope:"seg",protect:"cap",roles:["防灾调度","工务","列车调度"],risk:"注意",note:"评估告警覆盖范围，联动预防性运行管理。",dur:110},
+ snow:{name:"暴雪／冻害",scope:"seg",protect:"cap",roles:["防灾调度","工务","车辆"],risk:"注意",note:"评估积雪、设备及运用影响，等待专业确认。",dur:125},
+ intrusion:{name:"异物侵限疑似报警",scope:"seg",protect:"hold",roles:["防灾调度","工务","电务","车站"],risk:"紧急",note:"范围不明时保持保护；不提供真实设备解锁操作。",dur:180},
+ earthquake:{name:"地震预警",scope:"seg",protect:"hold",roles:["防灾调度","工务","电务","供电"],risk:"紧急",note:"保护范围内行车后由各专业核验，未确认不得恢复。",dur:210},
+ rock:{name:"落石／边坡异常",scope:"seg",protect:"hold",roles:["防灾调度","工务","车务"],risk:"紧急",note:"关注线路安全与旅客安置，等待现场评估。",dur:190},
+ signal:{name:"信号设备异常",scope:"seg",protect:"hold",roles:["电务","列车调度","车站"],risk:"紧急",note:"未知状态按不安全处理；仅模拟设备状态和验证。",dur:135},
+ circuit:{name:"轨道占用检测异常",scope:"seg",protect:"hold",roles:["电务","车站","列车调度"],risk:"紧急",note:"占用状态未核实不建立新许可。",dur:155},
+ points:{name:"站内道岔状态异常",scope:"station",protect:"stationHold",roles:["电务","车站","列车调度"],risk:"紧急",note:"保护站内进路，现场验证后才能恢复。",dur:150},
+ ctc:{name:"CTC信息中断",scope:"station",protect:"stationHold",roles:["电务","车站","列车调度"],risk:"紧急",note:"中央失去可靠信息时停止自动申请，不等同真实非常站控操作。",dur:130},
+ rbc:{name:"列控通信状态异常",scope:"seg",protect:"hold",roles:["电务","通信","列车调度"],risk:"紧急",note:"概念模拟：未知许可不放行，不尝试真实制式切换。",dur:145},
+ power:{name:"接触网供电异常",scope:"seg",protect:"hold",roles:["供电","列车调度","工务","动车调度"],risk:"紧急",note:"保持受影响区段限制，等供电及设备专业报告。",dur:170},
+ traction:{name:"牵引／动车组动力异常",scope:"train",protect:"train",roles:["动车调度","机务","车辆","列车长"],risk:"紧急",note:"故障车受保护；专业评估后模拟恢复或安全接续，不模拟实际救援操纵。",dur:160},
+ door:{name:"车门状态异常",scope:"train",protect:"nextStop",roles:["动车调度","车辆","列车长","车站"],risk:"紧急",note:"限制后续站内发车，等专业确认及客运组织。",dur:125},
+ hvac:{name:"空调设备故障",scope:"train",protect:"service",roles:["客运调度","车辆","列车长"],risk:"注意",note:"旅客关照、信息反馈；无法修复时按公开客规处理相关费用。",dur:100},
+ toilet:{name:"卫生间设备异常",scope:"train",protect:"service",roles:["车辆","客运调度","列车长"],risk:"注意",note:"广播提醒、卫生保障及后续修理安排。",dur:95},
+ medical:{name:"旅客突发疾病",scope:"train",protect:"service",roles:["列车长","客运调度","车站","医疗协同"],risk:"紧急",note:"联系专业医疗支援与接续车站，优先旅客人身安全。",dur:95},
+ dispute:{name:"旅客纠纷",scope:"train",protect:"service",roles:["列车长","客运调度","铁路公安协同"],risk:"注意",note:"保障人身安全，交有权岗位处理。",dur:95},
+ lost:{name:"旅客遗失物品",scope:"station",protect:"service",roles:["车站客运","列车长","客运调度"],risk:"提示",note:"建立记录并核对反馈，不填虚构个人身份信息。",dur:75},
+ crowd:{name:"车站大客流",scope:"station",protect:"service",roles:["车站客运","客运调度","治安协同"],risk:"注意",note:"客流分区组织、引导、限售及运力协调。",dur:110},
+ overcrowd:{name:"座席／乘降压力",scope:"train",protect:"service",roles:["客运调度","车站","列车长","计划调度"],risk:"注意",note:"核对运输能力、候车需求与剩余座席，不超定员登车。",dur:100},
+ keyPassenger:{name:"特殊重点旅客预约",scope:"station",protect:"service",roles:["车站客运","列车长","客运调度"],risk:"提示",note:"轮椅或辅助服务、协助乘降及站车交接。",dur:75},
+ lateInfo:{name:"晚点信息与联程诉求",scope:"train",protect:"service",roles:["计划调度","客运调度","车站客运","票务"],risk:"注意",note:"公布实际运行信息，旅客选择退票或有座改签。",dur:85},
+ workLate:{name:"天窗计划异常／施工超时",scope:"work",protect:"work",roles:["施工调度","工务","电务","列车调度"],risk:"紧急",note:"严禁未经确认开通；实际作业程序因站段而异。",dur:145},
+ handoff:{name:"跨局交接计划不符",scope:"train",protect:"handoff",roles:["计划调度","相邻调度所","列车调度"],risk:"紧急",note:"交接记录未核对不放行，重新预报与确认。",dur:105}
+};
+const CMD={
+ OVERTAKE:{label:"待避／越行阶段计划",scope:"train",roles:["计划调度","列车调度","车站","客运调度"],desc:"站内待避，快车仍需独立安全进路；待避车需独立解除人工等待。",value:""},
+ RENUMBER:{label:"变更车次（虚构号段）",scope:"train",roles:["计划调度","列车调度","相邻调度","客运调度","票务"],desc:"仅尚未始发的虚构车次可变更，保持方向和类别。",value:""},
+ PROTECT:{label:"保护范围登记",scope:"event",roles:["列车调度","车站","相关专业"],desc:"记录已有的模拟防护；不是现实调度命令格式。"},
+ RECOVER:{label:"事件恢复审核",scope:"event",roles:["列车调度","车站","相关专业"],desc:"必须先取得模拟专业验证回执。"},
+ CLOSE_SEG:{label:"限制区段通行",scope:"seg",roles:["列车调度","两端车站","司机","相邻调度"],desc:"失效保护模型；区间车辆停留、入口保护。"},
+ OPEN_SEG:{label:"解除人工区段限制",scope:"seg",roles:["列车调度","两端车站","司机"],desc:"只解除人工限制；事件、施工等独立保护不受影响。"},
+ LIMIT:{label:"临时运行约束",scope:"seg",roles:["列车调度","车站","司机","列控概念"],desc:"模拟速度约束，无真实灾害阈值。",value:"160"},
+ UNLIMIT:{label:"解除人工速度约束",scope:"seg",roles:["列车调度","车站","司机"],desc:"事件或施工约束仍然生效。"},
+ HOLD:{label:"列车扣停／待避",scope:"train",roles:["列车调度","司机","车站","计划调度"],desc:"模拟站内等待或区间受控停止。"},
+ RELEASE:{label:"解除人工扣停",scope:"train",roles:["列车调度","司机","车站"],desc:"仅移除人工等待；其余保护不解除。"},
+ TRACK:{label:"股道计划变更",scope:"train",roles:["列车调度","车站值班员","客运调度"],desc:"仅变更未锁闭、未占用的到发计划。",value:"3"},
+ PLAN:{label:"运行图阶段计划调整",scope:"train",roles:["计划调度","列车调度","客运调度","相邻调度"],desc:"调整未来计划点及后续时刻，实际运行仍须满足安全约束。",value:"5"},
+ DWELL:{label:"调整计划停站",scope:"train",roles:["计划调度","列车调度","客运调度","车站"],desc:"在选定未来停车站增加合理停站时间。",value:"2"},
+ CANCEL:{label:"停运／中止运行计划",scope:"train",roles:["计划调度","列车调度","客运调度","动车调度","票务"],desc:"在站安全中止，不会凭命令移除区间占用。"},
+ EXTRA:{label:"临时加开",scope:"fleet",roles:["计划调度","列车调度","动车调度","客运调度","票务"],desc:"可用车底、同站资源与预留计划，按安全约束开行。",value:"10"},
+ STOCK:{label:"热备／换型调配",scope:"fleet",roles:["动车调度","车辆","计划调度","列车调度","客运"],desc:"同站可用车底，仅站内可替换车辆；座席需重核。",value:""},
+ NOTICE:{label:"客运信息与票务联动",scope:"train",roles:["客运调度","站车客运","票务","列车长"],desc:"公布晚点或变更；旅客自主选择退改签，非强制退票。"},
+ STATION:{label:"非常站控协同申请",scope:"station",roles:["列车调度","车站值班员","电务"],desc:"只模拟控制权交接，锁闭和检测正常才允许切换。",value:"local"},
+ BLOCKMODE:{label:"闭塞状态异常保护",scope:"seg",roles:["列车调度","车站","电务"],desc:"不模拟降级授权或实际制式操作；保持区段保护。"},
+ GUIDANCE:{label:"受控接车协同申请",scope:"train",roles:["列车调度","车站值班员","司机","电务"],desc:"仅登记站车协同，不改变既有联锁条件或通行许可。"},
+ RESCUE:{label:"救援资源协调",scope:"train",roles:["动车调度","机务","列车调度","车站","客运调度"],desc:"资源与预案协同，不模拟实际救援接近及操作。"},
+ WORKCLOSE:{label:"施工天窗保护确认",scope:"work",roles:["施工调度","列车调度","工务","电务","车站"],desc:"要求演练区间完全空闲；确认后施工台登记。"},
+ WORKOPEN:{label:"施工恢复审核",scope:"work",roles:["施工调度","列车调度","工务","电务","车站"],desc:"必须取得模拟现场完工及复核回执。"}
+};
+const $=s=>document.querySelector(s), esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), round=(v,n=0)=>+Number(v).toFixed(n);
+let S=null, ui={tab:"ctc",select:{kind:"station",id:0},modal:null,command:null,scenario:"tutorial",line:"jinghu",mode:"tutorial",era:"new",graph:null,toast:[],audio:false,filter:"all"};
+let audioCtx=null, lastRender=0;
+function timefmt(s,sec=false){if(s==null||!Number.isFinite(s))return "—";s=Math.max(0,Math.floor(s));const day=Math.floor(s/86400);s%=86400;return (day?"次日 ":"")+String(Math.floor(s/3600)).padStart(2,"0")+":"+String(Math.floor(s%3600/60)).padStart(2,"0")+(sec?":"+String(s%60).padStart(2,"0"):"")}
+function dur(s){return (Math.max(0,Math.round(s/60*10))/10)+" 分"}
+function rng(){S.seed=(Math.imul(1664525,S.seed)+1013904223)>>>0;return S.seed/4294967296}
+function rint(a,b){return a+Math.floor(rng()*(b-a+1))}
+function tr(id){return S.trains.find(t=>t.id===id)}
+function st(id){return S.stations[Number(id)]}
+function sg(id){return S.segments[Number(id)]}
+function stock(id){return S.fleet.find(f=>f.id===id)}
+function ev(id){return S.events.find(e=>e.id===id)}
+function work(id){return S.works.find(w=>w.id===id)}
+function cmd(id){return S.commands.find(c=>c.id===id)}
+function segName(i){const g=sg(i);return g?st(g.a).name+"—"+st(g.b).name:"—"}
+function roleName(t){return t.dir===1?"下行":"上行"}
+function lane(t){return t.dir===1?"down":"up"}
+function segOf(t){return t.curr+1<t.plan.length?Math.min(t.plan[t.curr].si,t.plan[t.curr+1].si):null}
+function lineConfig(){return LINES[S.line]}
+function beep(level){if(!ui.audio||!audioCtx)return;try{const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.connect(g);g.connect(audioCtx.destination);o.type="sine";o.frequency.value=level==="red"?700:level==="gold"?520:390;g.gain.setValueAtTime(.05,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+.16);o.start();o.stop(audioCtx.currentTime+.18)}catch{}}
+function log(text,level="blue",kind="记录",link=null){if(!S)return;S.log.push({t:S.time,text,level,kind,link});if(level==="red"||level==="gold")beep(level)}
+function message(from,text,level="blue",link=null){S.messages.unshift({id:"M"+(++S.ids.msg),t:S.time,from,text,level,read:false,link});if(S.messages.length>220)S.messages.pop();log(from+"："+text,level,"汇报",link)}
+function toast(text,error=false){const el=document.createElement("div");el.className="toast"+(error?" error":"");el.textContent=text;$("#toasts").appendChild(el);setTimeout(()=>el.remove(),4500)}
+function getTargetName(scope,id){if(scope==="train")return tr(id)?.code||id;if(scope==="station")return st(id)?.name||id;if(scope==="seg")return segName(id);if(scope==="event")return ev(id)?.title||id;if(scope==="work")return work(id)?.name||id;if(scope==="fleet")return stock(id)?.id||id;return id}
+function trainDelay(t){if(t.state==="done")return Math.max(0,(t.actualArrival??S.time)-t.plan.at(-1).arr);
+ if(t.state==="cancelled")return 0;if(t.state==="planned")return Math.max(0,S.time-t.plan[0].dep);
+ if(t.state==="dwell")return Math.max(0,S.time-t.plan[t.curr].dep,t.lastDelay||0);
+ if(t.state==="run"){const p=t.plan[t.curr],q=t.plan[t.curr+1],g=sg(t.segment);const ratio=(t.block*g.length/g.count+t.pos)/g.length;let expected=p.dep+(q.arr-p.dep)*ratio;return Math.max(0,S.time-expected,t.lastDelay||0)}return 0}
+function delayClass(s){return s>=3600?3:s>=1800?2:s>=600?1:0}
+const levelText=["正常/轻微","关注≥10m","升级≥30m","重大滞留≥60m"];
+function routeStatus(t){return t.state==="planned"?"计划待发":t.state==="dwell"?(t.manualHold||t.faults.length||t.stopFaults.length?"站内扣停":S.time>=t.ready?"待发／排队":"站内作业"):t.state==="run"?(t.speed<.2?"区间停车":"运行") :t.state==="done"?"终到":t.state==="cancelled"?"停运":"—"}
+function activeTrain(t){return t.state==="run"||t.state==="dwell"}
+
+// ================================================================
+// 2. 建立虚构线路、闭塞资源、运行图、车底与票务状态。
+// ================================================================
+function newState(line,mode,scenario,era,seed=76453){
+ const cfg=LINES[line],sc=SCENARIOS[scenario];
+ S={v:VERSION,line,mode,scenario,era,seed,time:START,start:START,end:START+sc.length*60,paused:true,speed:10,started:false,ended:false,failed:false,failReason:"",auto:true,stations:[],segments:[],trains:[],fleet:[],commands:[],events:[],works:[],handoffs:[],tasks:[],messages:[],log:[],ticketRecords:[],actual:[],handover:[],ids:{train:0,cmd:0,event:0,work:0,msg:0,task:0},stats:{redline:0,blocked:0,invalid:0,arrivals:0,onTime:0,delaySec:0,departures:0,boarded:0,alighted:0,refunds:0,rebooked:0,complaints:0,service:0,assists:0,completedEvents:0,lateNotices:0,workDone:0,handoff:0,commandApplied:0,overspeed:0},script:sc.events.map(([m,k])=>({at:START+m*60,key:k,done:false})),nextRandom:START+12*60,randomEnabled:mode!=="tutorial",lastSaved:0,shiftChecks:[],tutorial:0};
+ cfg.names.forEach((name,i)=>{
+  const count=cfg.tracks[i],station={id:i,name,km:cfg.km[i],kind:(i===0||i===6||count>=8)?"枢纽大站":count>=6?"越行站":"中间站",bureau:i<4?"甲局集团":"乙局集团",mode:"auto",localPermit:{},protect:{},throat:{L:null,R:null},tracks:[],crowdLimit:count>=8?1800:count>=6?850:620,guide:0,limitSale:false,notice:0,mood:90,keyPax:0,assistUntil:0,complaints:0};
+  for(let j=0;j<count;j++)station.tracks.push({id:j+1,name:j===0?"Ⅰ正线":j===1?"Ⅱ正线":(j+1)+"道",direction:j===0?1:j===1?-1:0,platform:j>1,occ:null,reserved:null});
+  S.stations.push(station);
+ });
+ for(let i=0;i<cfg.names.length-1;i++){
+  let length=cfg.km[i+1]-cfg.km[i],count=Math.max(3,Math.min(5,Math.round(length/6)));
+  let make=()=>Array.from({length:count},(_,j)=>({id:j,occ:null,releaseAt:null}));
+  S.segments.push({id:i,a:i,b:i+1,length,count,baseV:cfg.v,holds:{},limits:{},degraded:false,boundary:i===3,blocks:{down:make(),up:make()}});
+ }
+ // 车底容量/接续与状态全部为仿真假设。高铁干线不放入未经验证兼容的动集。
+ let models=line==="feeder"?["CR200J","CR200J","CR200J"]:line==="city"?["CR300AF","CR300BF","CR300AF"]:["CR400AF","CR400BF","CR300AF","CR400BF","CR300BF"];
+ for(let dir of [1,-1]){
+  let terminal=dir===1?0:6,interval=sc.demand>1.4?5*60:7*60,n=mode==="tutorial"?4:6;
+  for(let i=0;i<n;i++){
+   let model=models[i%models.length], f=addFleet(model,terminal,"READY");
+   let start=START+150+i*interval+(dir===-1?100:0),type=i%3===0?"express":"local";
+   const t=addTrain(f.id,dir,start,type,null);
+   // 一个车底承担当程后再返程，接续约束为游戏状态而非固定铁路标准。
+   if(i<3){let ret=addTrain(f.id,-dir,t.plan.at(-1).arr+1100+(i%2)*180,"local",t.id);f.next=ret.id;}
+  }
+ }
+ let spareModel=models[0];addFleet(spareModel,0,"HOT");addFleet(spareModel,6,"HOT");addFleet(models[Math.min(1,models.length-1)],3,"HOT");
+ addFleet(models[0],0,"READY");addFleet(models[0],6,"READY");addFleet(models[Math.min(2,models.length-1)],3,"READY");
+ if(scenario==="work"){createWork(2,START+5*60,8*60,"工电综合维修",true)}
+ log("接班任务已装载。区段、号段、速度及时间参数均为虚构训练模型。","green","系统");
+ return S
+}
+function addFleet(model,station,status){const id=model+"-"+String(8101+S.fleet.length).padStart(4,"0"),f={id,model,loc:station,status,assigned:null,next:null,readyAt:S.time,service:null,health:100,km:0};S.fleet.push(f);return f}
+function prefixFor(model,kind){
+ const max=Math.min(TYPES[model].v,lineConfig().v);
+ if(S.line==="city")return "C";if(model==="CR200J")return "D";
+ if(S.era==="old")return max>=300?"G":"D";
+ return max>=350?"G":max>=300?"T":"K";
+}
+function createCode(model,dir,kind){let n=++S.ids.train;return prefixFor(model,kind)+(9000+n*2+(dir===1?1:0))}
+function addTrain(fleetId,dir,depart,kind="local",pre=null,origin=null){
+ let f=stock(fleetId),m=TYPES[f.model],id="T"+S.ids.train,code=createCode(f.model,dir,kind);id="T"+S.ids.train;
+ let a=origin??(dir===1?0:S.stations.length-1),b=dir===1?S.stations.length-1:0,plan=[],s=depart,sc=SCENARIOS[S.scenario];
+ for(let i=a,k=0;;i+=dir,k++){
+  let stop=(i===a||i===b||kind==="local"||st(i).kind==="枢纽大站"||st(i).kind==="越行站");
+  if(k===0)plan.push({si:i,arr:depart-120,dep:depart,stop:true,hint:null,actualA:null,actualD:null});
+  else{
+   let g=sg(Math.min(i,i-dir)),v=Math.min(m.v,g.baseV),prev=plan.at(-1);s=prev.dep+Math.round(g.length/v*3600+(stop?100:55));
+   let dwell=stop?(i===b?120:m.dwell+(st(i).kind==="枢纽大站"?45:0)):0;
+   plan.push({si:i,arr:s,dep:s+dwell,stop,hint:null,actualA:null,actualD:null});
+  }if(i===b)break
+ }
+ if(plan.length<2)return null;
+ let tickets=plan.map((p,i)=>{let board= i===plan.length-1||!p.stop?0:Math.round((i===0?m.cap*.47:m.cap*.12)*sc.demand*(.82+rng()*.36));return {booked:Math.min(m.cap,board),waiting:0,arrived:0,boarded:0,refund:0,rebooked:0,waitlist:Math.max(0,board-m.cap),noShow:0}});
+ // 以 OD 矩阵计算各区间有效容量，避免超售导致超员登车。
+ const onboard=[];
+ let t={id,code,model:f.model,fleet:f.id,dir,kind,cap:m.cap,plan,tickets,pre,origin:a,dest:b,state:"planned",curr:0,track:null,segment:null,block:null,pos:0,speed:0,passengers:0,onboard,ready:0,doorOpenAt:0,hold:false,manualHold:false,faults:[],stopFaults:[],arrRoute:null,lastDelay:0,notified:0,notifyLevel:-1,lastReport:0,priority:kind==="express"?2:1,actualArrival:null,cancelPending:false,assist:false,doorClosed:true,serviceState:"未始发",turnReady:null,blockedReason:""};
+ S.trains.push(t);if(!pre){f.assigned=t.id;f.status="ASSIGNED"}return t
+}
+function segmentHeld(g){return Object.keys(g.holds).length>0||g.degraded}
+function segLimit(g){return Math.min(g.baseV,...Object.values(g.limits),999)}
+function stationHeld(s){return Object.keys(s.protect).length>0}
+function sTrack(s,id){return s.tracks.find(x=>x.id===Number(id))}
+function availableTrack(s,t,p){const can=x=>!x.occ&&!x.reserved&&(!x.direction||x.direction===t.dir)&&(p.stop?x.platform:!x.platform||x.platform);
+ if(p.hint){const q=sTrack(s,p.hint);if(q&&can(q))return q;return null}
+ return s.tracks.filter(can).sort((a,b)=>(p.stop?Number(!a.platform)-Number(!b.platform):Number(a.platform)-Number(b.platform))||a.id-b.id)[0]||null}
+function blockFree(b,t=null){return b&&(!b.occ||b.occ===t?.id)}
+function segmentEmpty(g){return Object.values(g.blocks).every(arr=>arr.every(b=>!b.occ))}
+function throatSide(dir,arrival=false){return arrival?(dir===1?"L":"R"):(dir===1?"R":"L")}
+function throatFree(s,side,t){return !s.throat[side]||s.throat[side].train===t.id}
+function localAllowed(s,t){return s.mode==="auto"||s.localPermit[t.id]===true}
+function reserveThroat(s,side,t,kind,until=null){s.throat[side]={train:t.id,kind,until}}
+function releaseTrack(t){if(t.track&&t.state==="dwell"){const a=sTrack(st(t.plan[t.curr].si),t.track);if(a?.occ===t.id)a.occ=null;t.track=null}}
+function handoffFor(t){let h=S.handoffs.find(h=>h.train===t.id);if(!h){h={train:t.id,status:"待预报",due:null,reportAt:null,verifyAt:null,blocked:false};S.handoffs.push(h)}return h}
+function handoffSignature(t){let i=t.plan.findIndex((p,j)=>j<t.plan.length-1&&Math.min(p.si,t.plan[j+1].si)===3);if(i<0)return null;return JSON.stringify([t.code,t.fleet,t.model,t.dir,t.plan[i].si,t.plan[i].dep,t.plan[i+1].si,t.plan[i+1].arr])}
+function crossingAllowed(t,g){if(!g.boundary)return true;let h=handoffFor(t);if(h.status==="已核对"&&h.signature!==handoffSignature(t)){h.status="待预报";h.reportAt=null;h.verifyAt=null;h.due=null;log(t.code+" 跨局预报记录与现计划不符，请重新预报。","gold","局界");return false}return h.status==="已核对"&&!h.blocked}
+function createTask(kind,owner,roles,seconds,desc,link){let t={id:"A"+(++S.ids.task),kind,owner,roles,requested:S.time,due:S.time+seconds,status:"待回执",desc,link};S.tasks.push(t);message(roles.join("／"),"受理："+desc+"；预计稍后回执。","blue",link);return t}
+// ================================================================
+// 3. 安全概念引擎。所有通行均由资源和许可判断，界面没有绕过入口。
+// ================================================================
+function unsafe(reason,detail=""){
+ S.stats.redline++;S.stats.invalid++;log("安全红线：系统拒绝 "+reason+(detail?"；"+detail:""),"red","训练红线");message("安全监控","拒绝不安全操作："+reason,"red");
+ toast("安全保护拒绝："+reason,true);
+ if(S.mode==="exam"||S.mode==="disaster"){S.failed=true;S.failReason=reason+(detail?" · "+detail:"");S.paused=true;S.ended=true;log("考核终止：安全红线。没有真实事故计算或等级认定。","red","考核");ui.tab="stats";renderAll(true)}
+}
+function reject(reason,manual=false,hard=false){if(manual){S.stats.blocked++;if(hard)unsafe(reason);else {log("进路申请拒绝："+reason,"gold","联锁");toast(reason,true)}}return false}
+function lockReason(t){if(t.manualHold)return "人工扣停";if(t.faults.length)return "设备事件保护";if(t.stopFaults.length&&t.state==="dwell")return "站内安全保护";if(t.cancelPending)return "中止计划待处理";return null}
+function requestHandoff(t,manual=true){let signature=handoffSignature(t);if(!signature){if(manual)toast("该计划不经过虚构局界",true);return false}let h=handoffFor(t);if(h.blocked){toast("交接异常仍在处置，等待计划复核",true);return false}if(h.status!=="待预报"){if(manual)toast("交接预报已发或已核对");return false}
+ h.status="待回执";h.signature=signature;h.reportAt=S.time;h.due=S.time+rint(50,90);message("相邻调度所",t.code+" 分界口交接预报已受理，等待计划核对回执。","blue",{kind:"handoff",id:t.id});log(t.code+" 交接预报登记："+roleName(t)+"；车底 "+t.fleet,"green","局界");return true}
+function verifyHandoff(t){let h=handoffFor(t);if(h.status!=="待核对"||h.blocked){toast("尚无可核对的接收回执",true);return false}if(h.signature!==handoffSignature(t)){h.status="待预报";h.due=null;log(t.code+" 交接记录与现计划不一致，退回重新预报。","gold","局界");toast("交接计划已改变，需重新预报",true);return false}h.status="已核对";h.verifyAt=S.time;S.stats.handoff++;log(t.code+" 计划、车次、车底及方向核对完成；演练分界口许可就绪。","green","局界");toast("交接已核对");return true}
+function requestLocal(t,s){if(s.mode!=="local"){toast("车站未处于模拟站控状态");return}if(stationHeld(s)){toast("站内状态异常，无法申请站控许可",true);return}if(s.localPermit[t.id])return toast("已有站方协同回执");if(S.tasks.some(a=>a.kind==="local"&&a.owner===t.id+"@"+s.id&&a.status!=="已确认"))return toast("站方回执待确认");
+ createTask("local",t.id+"@"+s.id,[s.name+"值班员"],rint(35,65),t.code+" 站方安全协同申请",{kind:"train",id:t.id});toast("站方协同申请已发出")}
+function trySpawn(t){
+ if(t.state!=="planned"||S.time<t.plan[0].arr)return false;const f=stock(t.fleet),s=st(t.origin);
+ if(t.pre){const prev=tr(t.pre);if(prev?.state!=="done"&&prev?.state!=="cancelled")return false}
+ if(!f||f.loc!==t.origin||f.readyAt>S.time||!["ASSIGNED","READY","HOT"].includes(f.status)||f.assigned&&f.assigned!==t.id&&tr(f.assigned)?.state!=="done"&&tr(f.assigned)?.state!=="cancelled"){t.blockedReason="车底接续未就绪";return false}
+ if(stationHeld(s)){t.blockedReason="始发站保护";return false}
+ const p=t.plan[0],track=availableTrack(s,t,p);if(!track){t.blockedReason="始发股道未空闲";return false}
+ track.occ=t.id;t.track=track.id;t.state="dwell";t.curr=0;t.ready=Math.max(p.dep,S.time+TYPES[t.model].dwell);t.doorOpenAt=S.time+TYPES[t.model].door;t.doorClosed=false;t.serviceState="检票／乘降";p.actualA=S.time;f.status="RUN";f.assigned=t.id;f.loc=t.origin;t.blockedReason="";
+ log(t.code+" 始发入站 "+s.name+" "+track.name,"blue","车务");return true
+}
+function tryDepart(t,manual=false){
+ if(!t||t.state!=="dwell")return reject("列车尚未停稳在站",manual);
+ if(t.curr===t.plan.length-1)return reject("终到作业中，无后续进路",manual);
+ const p=t.plan[t.curr],s=st(p.si),G=sg(segOf(t)),b=G.blocks[lane(t)][0],side=throatSide(t.dir);
+ const bad=lockReason(t);if(bad)return reject(bad,manual,manual&&bad.includes("保护"));
+ if(S.time<t.ready)return reject("未完成停站/乘降时间，最早 "+timefmt(t.ready,true),manual);
+ if(p.stop&&t.tickets[t.curr].waiting>0&&t.passengers<t.cap&&t.tickets[t.curr].od.some(o=>o.n-o.used-o.cancelled>0)&&S.time<t.ready+60)return reject("模拟乘降未完成，等待站车关门确认",manual);
+ if(stationHeld(s))return reject("站内状态不明／保护中",manual,true);
+ if(segmentHeld(G))return reject("区间处于独立保护或降级保护状态",manual,true);
+ if(!localAllowed(s,t))return reject("模拟站控权限移交未取得车站回执",manual);
+ if(!crossingAllowed(t,G)){if(handoffFor(t).status==="待预报"&&S.time>=t.ready-90)messageOnce(t,"handoff","相邻调度所",t.code+" 分界口交接待预报，请在计划台核对。","gold",{kind:"handoff",id:t.id});return reject("分界口计划未核对",manual,manual)}
+ if(!throatFree(s,side,t))return reject("站端咽喉冲突，等待已锁进路出清",manual);
+ if(!blockFree(b,t))return reject("首个闭塞资源占用，禁止冲突进路",manual);
+ const tk=sTrack(s,t.track);if(!tk||tk.occ!==t.id)return reject("列车股道占用记录不一致",manual,true);
+ reserveThroat(s,side,t,"发车",S.time+30);b.occ=t.id;b.releaseAt=null;tk.occ=null;t.track=null;t.state="run";t.segment=G.id;t.block=0;t.pos=0;t.speed=0;t.arrRoute=null;t.doorClosed=true;t.serviceState="区间运行";p.actualD=S.time;S.stats.departures++;t.lastDelay=Math.max(0,S.time-p.dep);t.blockedReason="";stock(t.fleet).loc=null;S.actual.push({train:t.id,si:p.si,t:S.time,kind:"发"});
+ log(t.code+" "+s.name+" 发车，抽象咽喉锁定／闭塞授权","green","车务");if(G.boundary)log(t.code+" 通过分界口协调条件检查。","green","局界");
+ // 未登车的已到候车旅客留在票务队列，后续客运处置。
+ if(t.tickets[t.curr].waiting>0)message("车站客运",t.code+" 剩余候车 "+t.tickets[t.curr].waiting+" 人，进入安置台账。","gold",{kind:"train",id:t.id});
+ return true
+}
+function requestArrival(t,manual=false){
+ if(!t||t.state!=="run"||t.curr+1>=t.plan.length)return reject("无区间到达申请",manual);
+ if(t.arrRoute)return true;let g=sg(t.segment),s=st(t.plan[t.curr+1].si),p=t.plan[t.curr+1],side=throatSide(t.dir,true);
+ if(segmentHeld(g)||stationHeld(s))return reject("区段或车站处于保护",manual,true);
+ if(t.block!==g.count-1)return reject("尚未到达模型接近区",manual);
+ if(!localAllowed(s,t))return reject("模拟站控许可未确认",manual);
+ if(!throatFree(s,side,t))return reject("到达咽喉冲突",manual);
+ let tk=availableTrack(s,t,p);if(!tk)return reject("符合方向与乘降条件的股道不可用",manual);
+ tk.reserved=t.id;reserveThroat(s,side,t,"接车",null);t.arrRoute={station:s.id,track:tk.id,side};log(t.code+" "+s.name+" "+tk.name+" 到达资源锁定","green","联锁");return true
+}
+function messageOnce(t,key,from,text,level,link){t.flags??={};if(t.flags[key])return;t.flags[key]=true;message(from,text,level,link)}
+function releaseBlock(t,g){let b=g.blocks[lane(t)][t.block];if(b.occ===t.id)b.releaseAt=S.time+Math.max(8,Math.ceil(TYPES[t.model].len/Math.max(9,t.speed)))}
+function completeArrival(t){
+ let g=sg(t.segment),p=t.plan[t.curr+1],s=st(p.si),r=t.arrRoute,tk=r?sTrack(s,r.track):null;
+ if(!r||!tk||tk.reserved!==t.id||tk.occ||stationHeld(s)||segmentHeld(g))return false;
+ releaseBlock(t,g);tk.reserved=null;tk.occ=t.id;reserveThroat(s,r.side,t,"到达出清",S.time+30);t.curr++;t.track=tk.id;t.state="dwell";t.segment=null;t.block=null;t.pos=0;t.speed=0;t.arrRoute=null;t.doorClosed=false;p.actualA=S.time;t.lastDelay=Math.max(0,S.time-p.arr);stock(t.fleet).loc=s.id;
+ S.stats.arrivals++;S.stats.delaySec+=t.lastDelay;if(t.lastDelay<=180)S.stats.onTime++;S.actual.push({train:t.id,si:s.id,t:S.time,kind:"到"});
+ let n=0;t.onboard=t.onboard.filter(o=>{if(o.to===s.id||t.curr===t.plan.length-1){n+=o.n;return false}return true});t.passengers=Math.max(0,t.passengers-n);S.stats.alighted+=n;
+ const m=TYPES[t.model], dwell=p.stop?m.dwell+(s.kind==="枢纽大站"?30:0):25; t.ready=Math.max(p.dep,S.time+dwell);t.doorOpenAt=S.time+m.door;t.serviceState=p.stop?"旅客乘降":"通过待发";
+ if(t.curr===t.plan.length-1)t.ready=S.time+100;
+ log(t.code+" 到达 "+s.name+" "+tk.name+"；晚点 "+dur(t.lastDelay)+"，下车 "+n+" 人","green","车务");
+ if(t.lastDelay>=600&&t.notifyLevel<delayClass(t.lastDelay))messageOnce(t,"late"+delayClass(t.lastDelay),"客运调度",t.code+" 晚点达到提示级别，请公布并组织旅客。","gold",{kind:"train",id:t.id});
+ return true
+}
+function finishTrain(t){
+ if(t.state!=="dwell"||t.curr!==t.plan.length-1||S.time<t.ready||t.faults.length||t.stopFaults.length)return false;
+ releaseTrack(t);t.state="done";t.actualArrival=t.plan.at(-1).actualA??S.time;t.serviceState="终到完成";let f=stock(t.fleet);if(f){f.status="TURN";f.assigned=null;f.loc=t.dest;f.readyAt=S.time+600;f.km+=lineConfig().km[t.dest]-lineConfig().km[t.origin] <0?lineConfig().km[t.origin]-lineConfig().km[t.dest]:lineConfig().km[t.dest]-lineConfig().km[t.origin];f.service="折返／基础整备";}
+ log(t.code+" 终到，车底 "+t.fleet+" 进入模拟折返整备。","green","动车");return true
+}
+function motion(t){
+ let g=sg(t.segment),arr=g.blocks[lane(t)],b=arr[t.block],end=t.block===g.count-1,bl=g.length/g.count,remaining=Math.max(0,(bl-t.pos)*1000),s=st(t.plan[t.curr+1].si),m=TYPES[t.model];
+ if(end&&!t.arrRoute&&S.auto&&s.mode==="auto"&&remaining<1800&&!segmentHeld(g))requestArrival(t,false);
+ let canNext=!segmentHeld(g)&&!t.manualHold&&!t.faults.length&&(end?!!t.arrRoute&&!stationHeld(s):blockFree(arr[t.block+1]));
+ const limit=Math.min(m.v,segLimit(g))/3.6;let braking=(end||!canNext),target=limit;
+ if(segmentHeld(g)||t.manualHold||t.faults.length)target=0;
+ else if(braking)target=Math.min(target,Math.sqrt(Math.max(0,2*m.b*Math.max(0,remaining-8))));
+ // 简化制动只为状态反馈；不实现真实 ATP 曲线、MA 算法或信号码序。
+ if(t.speed<target)t.speed=Math.min(target,t.speed+m.a);else t.speed=Math.max(target,t.speed-m.b);
+ let delta=t.speed/1000;if(remaining<16&&canNext&&target<3&&t.speed<.5)delta=Math.max(delta,remaining/1000); // 接近站内模型边界，低速收敛。
+ if(t.pos+delta>=bl-.001){
+  if(!canNext){t.pos=bl-.001;t.speed=0;t.blockedReason=end?"等待安全接车资源":"等待前方空闲／保护解除";return}
+  if(end){if(completeArrival(t))return;t.pos=bl-.001;t.speed=0;t.blockedReason="到达资源状态变化";return}
+  if(blockFree(arr[t.block+1])){releaseBlock(t,g);t.block++;let nb=arr[t.block];nb.occ=t.id;nb.releaseAt=null;t.pos=Math.max(0,t.pos+delta-bl);t.blockedReason=""}
+  else{t.pos=bl-.001;t.speed=0}
+ }else t.pos+=delta;
+ if(Math.round(t.speed*3.6)>Math.min(m.v,segLimit(g))+1&&target!==0){/* 速度约束生效时允许模型制动过程，不计为违规；没有玩家超速指令接口。 */}
+}
+
+// ================================================================
+// 4. 票务与站车协同：每站的候车队列、座席容量、OD 与旅客服务。
+// ================================================================
+function calcOD(t){
+ let legs=Array(t.plan.length-1).fill(0);
+ t.tickets.forEach((q,i)=>{
+  q.od=[];if(i>=t.plan.length-1||!t.plan[i].stop){q.booked=0;return}
+  let targets=t.plan.map((p,k)=>({p,k})).filter(x=>x.k>i&&x.p.stop);
+  if(!targets.length){q.booked=0;return}
+  let demand=q.booked,assigned=0;
+  for(let j=0;j<targets.length;j++){let {p,k}=targets[j],n=j===targets.length-1?demand-assigned:Math.floor(demand/targets.length*(.65+rng()*.6));
+   let avail=Math.min(...legs.slice(i,k).map(x=>t.cap-x));n=clamp(n,0,avail);
+   if(n>0){q.od.push({to:p.si,n,used:0,cancelled:0});for(let l=i;l<k;l++)legs[l]+=n;assigned+=n}
+  }q.waitlist+=(demand-assigned);q.booked=assigned;q.linked=Math.round(assigned*.08);q.linkedProcessed=0
+ });
+}
+function ensureOD(t){if(t.tickets.some(q=>!Array.isArray(q.od)))calcOD(t)}
+function waitingStation(sid){
+ let n=st(sid).extraCrowd||0;for(let t of S.trains){for(let k=0;k<t.plan.length;k++)if(t.plan[k].si===sid)n+=t.tickets[k].waiting}
+ return Math.floor(n)
+}
+function boarding(t){
+ if(t.state!=="dwell"||!t.plan[t.curr].stop||t.curr===t.plan.length-1||S.time<t.doorOpenAt||t.doorClosed)return;
+ const s=st(t.plan[t.curr].si),q=t.tickets[t.curr],m=TYPES[t.model];if(t.stopFaults.length||t.faults.length)return;
+ let n=Math.min(q.waiting,t.cap-t.passengers,(s.guide>S.time?48:28)+(s.assistUntil>S.time?4:0)); // 5秒步长训练估算
+ if(n<=0)return;let done=0;
+ for(let o of q.od){let u=Math.min(n-done,o.n-o.used-o.cancelled);if(u>0){o.used+=u;done+=u;let cohort=t.onboard.find(c=>c.to===o.to);if(cohort)cohort.n+=u;else t.onboard.push({to:o.to,n:u})}if(done>=n)break}
+ q.waiting-=done;q.boarded+=done;t.passengers+=done;S.stats.boarded+=done;
+ if(done&&s.keyPax>0&&s.assistUntil>S.time){let a=Math.min(s.keyPax,done,3);s.keyPax-=a;S.stats.assists+=a;log(s.name+" 完成 "+a+" 名重点旅客乘降帮扶。","green","客运")}
+}
+function demandTick(){
+ for(let t of S.trains){ensureOD(t);if(t.state==="done"||t.state==="cancelled")continue;
+  for(let i=0;i<t.plan.length-1;i++){
+   let p=t.plan[i],q=t.tickets[i],s=st(p.si);if(!p.stop||p.actualD!=null||t.state==="dwell"&&t.curr>i||t.state==="run"&&t.curr>=i)continue;
+   let left=q.booked-q.refund-q.rebooked-q.boarded-q.waiting;if(left<=0)continue;
+   let until=p.dep-S.time;if(until<=900){let f=clamp((900-until)/900,0,1);let desired=Math.min(q.booked,Math.floor(q.booked*f));if(until<60)desired=q.booked;
+    let inc=Math.max(0,Math.min(left,desired-q.arrived));if(inc){q.waiting+=inc;q.arrived+=inc}
+   }
+   if(s.limitSale){/* 已售车票的旅客不被强制退票；限售仅阻止新增售出。 */}
+  }
+ }
+}
+function notifyTrain(t,reason="运行信息更新"){
+ if(!t)return false;t.notified=S.time;t.notifyLevel=Math.max(t.notifyLevel,delayClass(trainDelay(t)));S.stats.lateNotices++;
+ for(let p of t.plan)if(p.actualD==null)st(p.si).notice=S.time;
+ log(t.code+" 公布 "+reason+"；车站、列车长、票务联动。","green","客调");return true
+}
+function releaseOD(t,i,n){
+ let q=t.tickets[i],left=n;for(let o of q.od){let m=Math.min(left,o.n-o.used-o.cancelled);if(m){o.cancelled+=m;left-=m}if(!left)break}return n-left
+}
+function availLeg(t,i,to){
+ let k=t.plan.findIndex(p=>p.si===to);if(k<=i)return 0;let avail=t.cap;
+ for(let leg=i;leg<k;leg++){let used=0;for(let j=0;j<=leg;j++){for(let o of t.tickets[j].od||[]){let d=t.plan.findIndex(p=>p.si===o.to);if(d>leg)used+=o.n-o.cancelled}}avail=Math.min(avail,t.cap-used)}return Math.max(0,avail)
+}
+function recordTicket(t,i,n,type,detail=""){
+ S.ticketRecords.unshift({t:S.time,train:t.code,station:st(t.plan[i].si).name,n,type,detail});
+}
+function linkedTicketRecord(t,i,n){let q=t.tickets[i];let linked=Math.min(n,Math.max(0,(q.linked||0)-(q.linkedProcessed||0)));if(linked){q.linkedProcessed=(q.linkedProcessed||0)+linked;recordTicket(t,i,linked,"联程票关联申请","模拟公布前购票旅客的关联退票申请；不重复统计旅客数，具体以公开客规第51/52条为准。")}}
+function passengerChoice(t,i,kind){
+ const q=t.tickets[i],p=t.plan[i],s=st(p.si);
+ if(!q)return 0;
+ if(t.state==="cancelled"&&p.actualD==null&&kind==="refund"){let unused=Math.max(0,q.booked-q.boarded-q.refund-q.rebooked);if(unused>0){let n=releaseOD(t,i,Math.max(1,Math.floor(unused*.23)));q.waiting=Math.max(0,q.waiting-n);q.refund+=n;S.stats.refunds+=n;recordTicket(t,i,n,"停运免费退票","模拟旅客申请；按公开客规第52条");linkedTicketRecord(t,i,n);return n}}
+ if(q.waiting<=0)return 0;
+ if(p.actualD!=null&&t.state!=="cancelled")return 0; // 12306第51条：发站实际开车前；晚点提示分级不构成退票门槛。
+ const free=t.state==="cancelled"||(t.notified>0&&(trainDelay(t)>0||t.cancelPending));
+ if(!free){toast("需先公布实际晚点／停运信息；不得臆造免费退票资格",true);return 0}
+ // 铁路责任/晚点退票：模拟旅客自主提出，不把所有候车旅客强制退票。
+ let want=Math.max(1,Math.floor(q.waiting*(kind==="refund"?.23:.32)));
+ if(kind==="refund"){
+  let n=releaseOD(t,i,want);q.waiting-=n;q.refund+=n;S.stats.refunds+=n;recordTicket(t,i,n,"免费退票","模拟主动申请；未乘车／停运情形");linkedTicketRecord(t,i,n);return n
+ }
+ let n=0;
+ let candidates=S.trains.filter(x=>x.id!==t.id&&x.dir===t.dir&&!["done","cancelled"].includes(x.state)&&x.plan.some((p2,j)=>p2.si===p.si&&p2.stop&&p2.actualD==null&&(p2.dep>S.time||x.state==="dwell")&&j<x.plan.length-1))
+  .sort((a,b)=>a.plan.find(p2=>p2.si===p.si).dep-b.plan.find(p2=>p2.si===p.si).dep);
+ // 按原模拟OD寻找同站、同方向、目的地一致且真正存在容量的接续，不为满座列车加票。
+ for(let o of q.od){let left=Math.min(want-n,o.n-o.used-o.cancelled);if(left<=0)continue;for(let cand of candidates){ensureOD(cand);let ci=cand.plan.findIndex(p2=>p2.si===p.si&&p2.stop),cj=cand.plan.findIndex(p2=>p2.si===o.to&&p2.stop);if(cj<=ci||st(p.si).limitSale)continue;
+   let cnt=Math.min(left,availLeg(cand,ci,o.to));if(cnt<=0)continue;
+   let dest=cand.tickets[ci],od=dest.od.find(x=>x.to===o.to);if(od)od.n+=cnt;else dest.od.push({to:o.to,n:cnt,used:0,cancelled:0});
+   dest.booked+=cnt;dest.arrived+=cnt;dest.waiting+=cnt;o.cancelled+=cnt;left-=cnt;n+=cnt;recordTicket(t,i,cnt,"安置改签","接续 "+cand.code+"；模拟有座");
+   if(left<=0||n>=want)break
+  }if(n>=want)break}
+ q.waiting-=n;q.rebooked+=n;S.stats.rebooked+=n;return n
+}
+function passengerAction(kind,id,station=null){
+ if(kind==="notice"){makeDraft("NOTICE",id);return}
+ let t=tr(id),s=station==null?st(id):st(station);
+ if(kind==="guide"){s.guide=S.time+15*60;S.stats.service++;s.mood=clamp(s.mood+8,0,100);log(s.name+" 加派引导／分区候车，演练有效15分钟。","green","客运");toast("已协调引导岗位")}
+ if(kind==="sale"){s.limitSale=!s.limitSale;log(s.name+" "+(s.limitSale?"新增发售约束":"解除新增发售约束")+"，不影响已售有效票。","blue","票务");toast(s.limitSale?"已启用新增售票约束":"新增售票约束解除")}
+ if(kind==="assist"){s.assistUntil=S.time+20*60;S.stats.service++;let n=Math.min(s.keyPax,2);s.keyPax-=n;S.stats.assists+=n;log(s.name+" 重点旅客服务登记：站车帮扶、轮椅协助及交接。","green","客运");toast("已安排重点旅客协同")}
+ if(kind==="refund"||kind==="rebook"){if(!t)return;let n=0;for(let i=0;i<t.plan.length-1;i++)if((t.tickets[i].waiting>0||t.state==="cancelled"&&kind==="refund")&&t.plan[i].actualD==null)n+=passengerChoice(t,i,kind);log(t.code+" "+(kind==="refund"?"自主退票":"有座安置改签")+"共 "+n+" 人。",n?"green":"gold","票务");toast(n?"已处理 "+n+" 人":"暂无满足条件的旅客或有座接续")}
+ if(kind==="saleExtra"){ // 沙盘票流：新增售票以 OD 实际空余容量为约束，限售生效时拒绝。
+  if(!t||t.state==="cancelled"||t.state==="done")return;ensureOD(t);let i=t.plan.findIndex(p=>p.si===Number(station)&&p.stop&&p.actualD==null),j=t.plan.length-1;if(i<0||j<=i||st(station).limitSale)return toast("该站不可新增售票",true);
+  let n=Math.min(25,availLeg(t,i,t.plan[j].si)),q=t.tickets[i];if(n<=0){q.waitlist+=25;return toast("满座；进入候补需求",true)}
+  q.booked+=n;let o=q.od.find(o=>o.to===t.plan[j].si);if(o)o.n+=n;else q.od.push({to:t.plan[j].si,n,used:0,cancelled:0});log(t.code+" 模拟售票 "+n+" 张，未突破区间容量。","green","票务");toast("新增 "+n+" 张")
+ }
+ renderAll(true)
+}
+function crowdTick(){
+ for(let s of S.stations){let n=waitingStation(s.id),ratio=n/s.crowdLimit,managed=s.guide>S.time;
+  if(s.extraCrowd>0&&managed)s.extraCrowd=Math.max(0,s.extraCrowd-15);
+  let impact=ratio>1?2.2:ratio>.72?.6:0;let noNotice=S.time-s.notice>600;
+  s.mood=clamp(s.mood-impact*(managed?.35:1)+(ratio<.6?.4:0),0,100);
+  if((ratio>1.12||s.mood<55)&&noNotice&&rng()<.6){s.complaints++;S.stats.complaints++;log(s.name+" 候车组织／信息服务诉求增加（仿真）","gold","客运")}
+ }
+ for(let t of S.trains)if(activeTrain(t)||t.state==="planned"){
+  let d=trainDelay(t),lv=delayClass(d);if(lv>0&&t.notifyLevel<lv&&S.time-t.lastReport>120){t.lastReport=S.time;message("客运调度",t.code+" "+levelText[lv]+"，应及时通知站车并提供可选安置方案。","gold",{kind:"train",id:t.id})}
+  if(d>=1800&&S.time-t.notified>600&&rng()<.35){S.stats.complaints++;log(t.code+" 长时间待行且信息未更新，旅客提出诉求。","gold","客运")}
+ }
+}
+
+// ================================================================
+// 5. 施工/车底生命周期与事件闭环，经验证后才允许解除保护。
+// ================================================================
+function createWork(segment,start,duration,name="综合检修",auto=false){
+ let id="W"+(++S.ids.work),w={id,name,seg:Number(segment),start,duration,plannedEnd:start+duration,state:"计划",actualStart:null,finish:null,verified:false,overdue:false,task:null};S.works.push(w);log(name+" "+segName(w.seg)+" 计划天窗 "+timefmt(start)+"—"+timefmt(w.plannedEnd)+"（训练时长）","blue","施工");return w
+}
+function startWork(w){
+ if(!w||w.state!=="已保护")return toast("必须先通过施工保护命令",true);
+ if(!segmentEmpty(sg(w.seg))||!sg(w.seg).holds["work:"+w.id])return unsafe("未满足施工空闲和保护条件");
+ w.state="作业中";w.actualStart=S.time;w.finish=S.time+w.duration;log(w.name+" 开工登记，模拟施工保护维持。","green","施工");toast("施工已登记");
+}
+function workUnit(w){if(!w||w.state!=="作业中"||!sg(w.seg).holds["work:"+w.id])return toast("仅作业保护有效时可登记路用资源",true);w.roadUnits=(w.roadUnits||0)+1;log(w.name+" 登记模拟路用资源 "+w.roadUnits+"；不模拟真实作业车行车。","blue","施工");toast("路用资源已登记，须与人员设备一同复核撤离")}
+function verifyWork(w){
+ if(!w||w.state!=="待销记"&&w.state!=="超时待复核")return toast("尚未收到模拟作业结束报告",true);
+ if(w.task)return toast("请等待并确认现场回执");
+ let a=createTask("workVerify",w.id,["施工负责人","工务","电务","车站"],rint(60,100),w.name+" 完工、人员设备撤离及恢复条件复核",{kind:"work",id:w.id});w.task=a.id;w.state="复核中";toast("等待现场销记核验，不会自动开通")
+}
+function fleetService(f,type){
+ if(!f||f.loc==null||!["READY","HOT"].includes(f.status)||f.assigned)return toast("车底非同站空闲状态，不能开始整备",true);
+ let d=type==="一级检修"?8*60:type==="上水吸污"?3*60:4*60;f.status="SERVICE";f.service=type;let a=createTask("fleetService",f.id,["动车所","车辆"],d,f.id+" "+type+" 完成核验",{kind:"fleet",id:f.id});f.readyAt=a.due;log(f.id+" "+type+" 登记（训练时长）","blue","动车");toast("整备任务已登记")
+}
+function toggleHot(f){if(!f||!["READY","HOT"].includes(f.status)||f.assigned)return toast("仅空闲车底可变更热备状态",true);f.status=f.status==="HOT"?"READY":"HOT";log(f.id+" "+(f.status==="HOT"?"纳入热备":"退回可用库")+"。","green","动车");toast("热备状态已更新")}
+function eventTargets(scope){
+ if(scope==="seg")return S.segments;
+ if(scope==="station")return S.stations;
+ if(scope==="train"){let a=S.trains.filter(t=>activeTrain(t));return a.length?a:S.trains.filter(t=>t.state==="planned").sort((a,b)=>a.plan[0].dep-b.plan[0].dep).slice(0,6)}
+ if(scope==="work")return S.works.filter(w=>w.state!=="销号");return []
+}
+function injectEvent(key,target=null){
+ let def=EDEF[key];if(!def||S.ended)return null;
+ if(def.scope==="work"){
+  if(!S.works.some(w=>w.state!=="销号"))createWork(rint(1,4),S.time+90,7*60,"临时维修演练");
+  if(target==null)target=eventTargets("work")[0]?.id
+ }else if(target==null){
+  const a=eventTargets(def.scope);if(!a.length)return null;
+  if(key==="handoff"){let x=a.find(t=>segOf(t)===3||t.state==="planned");target=x?.id??a[0].id}
+  else if(def.scope==="station"&&key==="crowd")target=st(0).id;
+  else target=a[rint(0,a.length-1)].id;
+ }
+ if(!eventTargets(def.scope).some(a=>String(a.id)===String(target)))return null;
+ let id="E"+(++S.ids.event),e={id,key,title:def.name,target:String(target),scope:def.scope,stage:0,status:"待核实",opened:S.time,deadline:S.time+(def.risk==="紧急"?12:18)*60,task:null,command:null,verified:false,escalated:false,closed:null};
+ S.events.push(e);
+ // 自动失效保护是虚构引擎的安全门：事件创建后不等待人手签收才阻挡危险通行。
+ if(def.protect==="hold"){sg(target).holds[id]=def.name}
+ if(def.protect==="cap"){sg(target).limits[id]=Math.min(120,sg(target).baseV)}
+ if(def.protect==="stationHold")st(target).protect[id]=def.name;
+ if(def.protect==="train"){let t=tr(target);t.faults.push(id);t.serviceState="设备异常保护"}
+ if(def.protect==="nextStop"){let t=tr(target);t.stopFaults.push(id);if(t.state==="dwell")t.ready=Math.max(t.ready,S.time+90)}
+ if(def.protect==="handoff"){let h=handoffFor(tr(target));h.blocked=true;h.status="待预报";h.due=null}
+ if(key==="crowd"){let s=st(target);s.extraCrowd=(s.extraCrowd||0)+Math.round(s.crowdLimit*.72);s.mood=Math.max(40,s.mood-16)}
+ if(key==="keyPassenger"){let s=st(target);s.keyPax+=rint(2,6)}
+ if(key==="lateInfo"){let t=tr(target);if(t.state==="dwell")t.ready=Math.max(t.ready,S.time+660);else {t.extraDwell=(t.extraDwell||0)+650}}
+ if(key==="overcrowd"){let t=tr(target),q=t.tickets[Math.min(t.curr,t.tickets.length-2)];q.waitlist+=rint(80,160)}
+ let lvl=def.risk==="紧急"?"red":def.risk==="注意"?"gold":"blue";
+ message(def.roles[0],e.title+"｜"+getTargetName(def.scope,target)+"；"+def.note,lvl,{kind:"event",id});
+ return e
+}
+function eventSteps(e){return [
+ ["核对报告","记录对象、范围与最初状态"],
+ [EDEF[e.key].protect==="service"?"服务登记":"防护登记","保护状态或服务事项记录"],
+ ["岗位协同","发出请求，等待独立岗位回执"],
+ ["客运联动","站车告知、滞留安置和票务协调"],
+ ["专业复核","等待评估和模拟现场确认"],
+ ["恢复／销号","复核完成方可下发并审核恢复"]
+]}
+function eventStep(e){
+ if(!e||e.closed||S.ended)return;
+ if(e.stage===0){e.stage=1;e.status="报告已核对";log(e.id+" 核对 "+e.title+" 对象 "+getTargetName(e.scope,e.target),"green","事件");toast("报告已核对")}
+ else if(e.stage===1){
+  if(EDEF[e.key].protect==="service"){e.stage=2;e.status="服务事项已登记";log(e.id+" 客运服务事项登记。","green","客运");toast("服务事项已登记")}
+  else {if(e.command&&cmd(e.command)?.status!=="已销号"){openCommand(e.command);return}makeDraft("PROTECT",e.id,{eventId:e.id,stage:1,reason:"演练事件 "+e.id+" "+e.title+"：记录模型保护范围与责任岗位。"});return}
+ }
+ else if(e.stage===2&&!e.task){let a=createTask("eventCoord",e.id,EDEF[e.key].roles,rint(50,95),e.title+" 多岗位协同确认",{kind:"event",id:e.id});e.task=a.id;e.status="协调待回执";toast("正在等待各岗位回执")}
+ else if(e.stage===3){if(e.command&&cmd(e.command)?.status!=="已执行"&&cmd(e.command)?.status!=="已销号"){openCommand(e.command);return}makeDraft("EVENT_NOTICE",e.id,{eventId:e.id,stage:3,reason:e.title+"：协调站车旅客信息、票务、必要帮扶。"});return}
+ else if(e.stage===4&&!e.task){let a=createTask("eventVerify",e.id,EDEF[e.key].roles,EDEF[e.key].dur,e.title+" 专业验证／现场报告",{kind:"event",id:e.id});e.task=a.id;e.status="验证待回执";toast("专业验证尚未完成，不得恢复")}
+ else if(e.stage===5){if(e.command&&cmd(e.command)?.status!=="已执行"&&cmd(e.command)?.status!=="已销号"){openCommand(e.command);return}makeDraft("RECOVER",e.id,{eventId:e.id,stage:5,reason:e.title+"：依据本演练专业回执，审核恢复或服务闭环。"});return}
+ else if(e.task){let a=S.tasks.find(a=>a.id===e.task);if(a?.status==="待确认")confirmTask(a);else toast("请等待模拟岗位回执")}
+ renderAll(true)
+}
+function notifyAffected(e){
+ let a=e.scope==="train"?[tr(e.target)]:e.scope==="seg"?S.trains.filter(t=>activeTrain(t)&&(t.segment===Number(e.target)||segOf(t)===Number(e.target))):e.scope==="station"?S.trains.filter(t=>t.plan.some(p=>p.si===Number(e.target)&&p.actualD==null)&&activeTrain(t)):S.trains.filter(activeTrain);
+ for(let t of a.filter(Boolean))notifyTrain(t,e.title+"影响信息");
+ if(e.scope==="station"){let s=st(e.target);s.notice=S.time;s.guide=S.time+8*60;s.mood=clamp(s.mood+8,0,100)}
+ if(e.key==="keyPassenger"&&e.scope==="station"){let s=st(e.target);s.assistUntil=S.time+20*60;S.stats.assists+=s.keyPax;s.keyPax=0}
+ if(e.key==="hvac"&&e.scope==="train"&&tr(e.target))recordTicket(tr(e.target),tr(e.target).curr,0,"空调费用处理核对","如果运行中无法修复，按公开客规第50条办理适用费用退还；模型无票价计算。");
+ S.stats.service++;log(e.id+" 已完成受影响站车客运通知与安置协调。","green","客运")
+}
+function restoreEvent(e){
+ if(!e.verified||e.stage!==5)return false;let def=EDEF[e.key];
+ if(def.scope==="work"){let w=work(e.target);if(w&&w.state!=="销号")return false}
+ if(def.protect==="hold"){let g=sg(e.target);delete g.holds[e.id];if(g.degradedEvent===e.id){g.degraded=false;g.degradedEvent=null}}
+ if(def.protect==="cap")delete sg(e.target).limits[e.id];
+ if(def.protect==="stationHold")delete st(e.target).protect[e.id];
+ if(def.protect==="train"){let t=tr(e.target);if(t)t.faults=t.faults.filter(x=>x!==e.id)}
+ if(def.protect==="nextStop"){let t=tr(e.target);if(t)t.stopFaults=t.stopFaults.filter(x=>x!==e.id)}
+ if(def.protect==="handoff"){let t=tr(e.target);if(t){let h=handoffFor(t);h.blocked=false;h.status="待预报";h.due=null;message("相邻调度所",t.code+" 交接异常已复核，请重新预报和审核。","gold",{kind:"handoff",id:t.id})}}
+ e.closed=S.time;e.stage=6;e.status="闭环";S.stats.completedEvents++;log(e.id+" "+e.title+" 闭环；只移除本事件独立保护。","green","事件");return true
+}
+CMD.EVENT_NOTICE={label:"事件站车客运联动",scope:"event",roles:["客运调度","站车客运","票务","列车长"],desc:"通过独立回执确认通知与安置协调。"};
+function confirmTask(a){
+ if(!a||a.status!=="待确认")return toast("岗位回执未到或已确认",true);
+ a.status="已确认";log(a.desc+" 回执已核对。","green","回执",a.link);
+ if(a.kind==="eventCoord"){let e=ev(a.owner);if(e&&e.stage===2){e.stage=3;e.task=null;e.status="协调已确认；待客运"}}
+ if(a.kind==="eventVerify"){let e=ev(a.owner);if(e&&e.stage===4){e.stage=5;e.verified=true;e.task=null;e.status="专业确认已取得"}}
+ if(a.kind==="workVerify"){let w=work(a.owner);if(w){w.verified=true;w.state="已复核；待开通";w.task=null;w.roadUnits=0}}
+ if(a.kind==="local"){let [tid,sid]=a.owner.split("@");let s=st(sid);if(s&&!stationHeld(s)&&s.mode==="local")s.localPermit[tid]=true;else log("站控申请条件变化，许可未生效。","gold","联锁")}
+ if(a.kind==="rescueReady"){let f=stock(a.owner);if(f){f.status="HOT";f.readyAt=S.time;f.service=null;log(f.id+" 救援协调资源已就绪，仅训练资源确认。","green","动车")}}
+ if(a.kind==="fleetService"){let f=stock(a.owner);if(f){f.status="READY";f.readyAt=S.time;f.service=null;f.health=Math.min(100,f.health+8);log(f.id+" 车底整备确认可用。","green","动车")}}
+ toast("回执确认完成");renderAll(true)
+}
+
+// ================================================================
+// 6. 调度命令教学台账：草稿→核对下发→岗位回执→审核生效→销号。
+// ================================================================
+function targetsFor(scope){if(scope==="train")return S.trains.filter(t=>!["done","cancelled"].includes(t.state)).map(t=>[t.id,t.code+" · "+routeStatus(t)]);if(scope==="station")return S.stations.map(s=>[String(s.id),s.name]);if(scope==="seg")return S.segments.map(g=>[String(g.id),segName(g.id)]);if(scope==="fleet")return S.fleet.map(f=>[f.id,f.id+" · "+f.status]);if(scope==="event")return S.events.filter(e=>!e.closed).map(e=>[e.id,e.id+" "+e.title]);if(scope==="work")return S.works.filter(w=>w.state!=="销号").map(w=>[w.id,w.name+" · "+segName(w.seg)]);return []}
+function makeDraft(type="CLOSE_SEG",target=null,opt={}){
+ if(!S||S.ended)return toast("班次已经结束",true);
+ const d=CMD[type]??CMD.CLOSE_SEG;let targets=targetsFor(d.scope),id=target??targets[0]?.[0]??"";
+ if(!id&&id!==0){toast("没有适用对象",true);return}
+ let c={id:"M令-"+String(++S.ids.cmd).padStart(4,"0"),type,target:String(id),value:opt.value??d.value??"",station:opt.station??null,extraDir:opt.extraDir??1,reason:opt.reason??"",eventId:opt.eventId??null,stage:opt.stage??null,created:S.time,issuer:"综合调度主岗（虚构）",scope:d.scope,recipients:d.roles.map(role=>({role,at:null,due:null})),status:"草稿",issued:null,acked:null,applied:null,closed:null,checked:false,errors:[]};
+ S.commands.push(c);if(c.eventId){let e=ev(c.eventId);if(e){e.command=c.id;let roles=[...new Set([...d.roles.filter(r=>r!=="相关专业"),...EDEF[e.key].roles])];c.recipients=roles.map(role=>({role,at:null,due:null}))}}
+ ui.command=c.id;ui.tab="commands";ui.modal=null;renderAll(true);return c
+}
+function changeDraftType(c,type){if(c.status!=="草稿")return;if(c.eventId)return toast("事件关联命令类型固定",true);let d=CMD[type];c.type=type;c.scope=d.scope;c.target=targetsFor(d.scope)[0]?.[0]??"";c.value=d.value??"";c.recipients=d.roles.map(role=>({role,at:null,due:null}));c.checked=false;c.station=null;renderAll(true)}
+function validateCmd(c,apply=false){
+ if(!c.reason.trim()||c.reason.trim().length<4)return "请填写明确的演练原因及范围";
+ if(!c.target&&c.target!=="0")return "请选择受令对象";
+ const d=CMD[c.type];if(!d)return "命令类型不存在";
+ let obj=d.scope==="train"?tr(c.target):d.scope==="seg"?sg(c.target):d.scope==="station"?st(c.target):d.scope==="fleet"?stock(c.target):d.scope==="event"?ev(c.target):work(c.target);
+ if(!obj)return "对象不存在";
+ if(d.scope==="train"&&["done","cancelled"].includes(obj.state)&&!["NOTICE","RESCUE"].includes(c.type))return "列车已结束／停运";
+ if(c.type==="LIMIT"&&(!Number.isFinite(+c.value)||+c.value<40||+c.value>obj.baseV))return "速度数值超出演练区段范围";
+ if(c.type==="TRACK"){let t=obj,k=t.plan.findIndex((p,i)=>i>=t.curr&&p.actualA==null&&p.stop);if(t.state==="run")k=t.curr+1;if(c.station!=null)k=t.plan.findIndex(p=>p.si===Number(c.station));if(k<0||k<=t.curr&&t.state!=="planned")return "只能调整尚未实际到达的股道";
+   if(t.plan[k].actualA!=null||t.arrRoute?.station===t.plan[k].si)return "到达股道已锁闭或已占用";let q=sTrack(st(t.plan[k].si),c.value);if(!q||q.direction&&q.direction!==t.dir||t.plan[k].stop&&!q.platform)return "股道方向或乘降条件不符";
+ }
+ if(["PLAN","DWELL"].includes(c.type)){let t=obj,k=c.station==null?Math.min(t.curr+(t.state==="run"?1:0),t.plan.length-1):t.plan.findIndex(p=>p.si===Number(c.station));if(k<0||t.plan[k].actualD!=null||k<t.curr)return "计划点已实际发生";if(t.state==="run"&&k===t.curr)return "不得改写已发车计划点";if(c.type==="DWELL"&&!t.plan[k].stop)return "仅可增加计划停车站停站";if(!Number.isFinite(+c.value)||+c.value<(c.type==="PLAN"?-15:1)||+c.value>90)return "调整值超出训练允许范围";
+  if(t.plan[k].dep+Number(c.value)*60<S.time)return "调整后计划时刻早于当前时间";if(t.plan[k].actualA!=null&&t.plan[k].dep+Number(c.value)*60<t.plan[k].actualA)return "发车计划不得早于已经发生的到达";
+ }
+ if(c.type==="RECOVER"&&(!obj.verified||obj.stage!==5))return "事件专业复核未确认，不得恢复";
+ if(c.type==="PROTECT"&&obj.stage!==1)return "事件未处于保护登记环节";
+ if(c.type==="EVENT_NOTICE"&&obj.stage!==3)return "事件未处于客运联动环节";
+ if(c.type==="WORKCLOSE"){if(obj.state!=="计划"||!obj.preparing)return "须先准备天窗并停止新增进入";if(S.time<obj.start-60)return "未到训练计划保护时间";if(apply&&(!segmentEmpty(sg(obj.seg))||segmentHeld(sg(obj.seg))))return "施工区段存在占用或其他独立保护，禁止开工保护生效"}
+ if(c.type==="WORKOPEN"&&(!obj.verified||obj.state!=="已复核；待开通"))return "未完成施工现场销记复核";
+ if(c.type==="STATION"){if(!["local","auto"].includes(c.value))return "请选择模拟控制模式";if(apply&&Object.values(obj.throat).some(x=>x))return "咽喉进路仍锁闭，不允许模拟控制权切换";if(c.value==="auto"&&stationHeld(obj))return "设备保护未清，不允许恢复自律";}
+ if(c.type==="STOCK"){let t=tr(String(c.value));if(!t||t.state!=="dwell"||!["READY","HOT"].includes(obj.status)||obj.loc!==t.plan[t.curr].si||obj.assigned||t.fleet===obj.id)return "仅同站未担当可用／热备车底才能替换；目标列车必须停稳在站";if(t.cap>TYPES[obj.model].cap)return "替换车底模拟定员不足，须先核对全部有效座席与安置需求";if(S.line!=="feeder"&&obj.model==="CR200J")return "此虚构线路未配置该车型兼容性"}
+ if(c.type==="EXTRA"){if(!["READY","HOT"].includes(obj.status)||obj.loc==null||obj.assigned)return "车底未达到空闲可用条件";if(+c.value<3||+c.value>90||!Number.isFinite(+c.value))return "加开准备时间应在3—90演练分钟之间";if(obj.loc===0&&+c.extraDir!==1||obj.loc===6&&+c.extraDir!==-1)return "加开方向与所在端站不符"}
+ if(c.type==="OVERTAKE"){let other=tr(c.value);if(obj.state!=="dwell"||!other||other.id===obj.id||!activeTrain(other)||other.dir!==obj.dir||obj.curr===obj.plan.length-1)return "待避车须停稳在站，越行车须同方向在线";let s=st(obj.plan[obj.curr].si);if(s.kind==="中间站"||!sTrack(s,obj.track)?.platform)return "仅具有模型待避股道的站内列车可安排训练越行";if(other.curr>=0){let pos=other.state==="run"?other.plan[other.curr].si+(other.dir===1?.5:-.5):other.plan[other.curr].si;if((s.id-pos)*obj.dir<0)return "越行车已在前方，无需安排待避"}}
+ if(c.type==="RENUMBER"){let v=String(c.value).trim().toUpperCase(),p=prefixFor(obj.model,obj.kind);if(obj.state!=="planned"||obj.plan[0].actualD!=null)return "仅未始发计划可变更车次";if(!new RegExp("^"+p+"9[0-9]{3}$").test(v)||(+v.slice(1))%2!==(obj.dir===1?1:0)||S.trains.some(x=>x!==obj&&x.code===v))return "使用本游戏9xxx虚构号段、保持车型类别和方向奇偶、车次唯一"}
+ if(c.type==="RELEASE"&&(obj.faults.length||obj.stopFaults.length))return "存在未验证设备保护，不允许解除扣停申请";
+ return null
+}
+function issueCmd(c){
+ if(!c||c.status!=="草稿")return;
+ if(!c.checked){toast("下发前必须勾选范围与岗位核对",true);return}
+ let invalid=validateCmd(c,false);if(invalid){c.errors.push(invalid);S.stats.invalid++;log(c.id+" 下发拒绝："+invalid,"gold","命令");toast(invalid,true);return}
+ c.status="待回执";c.issued=S.time;c.recipients.forEach(r=>r.due=S.time+rint(22,78));log(c.id+" "+CMD[c.type].label+" 下发至 "+c.recipients.map(x=>x.role).join("、"),"blue","命令",{kind:"command",id:c.id});toast("命令已登记下发，等待各岗位回执");renderAll(true)
+}
+function cancelTrain(t){
+ // 运行中的列车不会因行政停运命令而从区间删除。
+ if(t.state==="run"){t.cancelPending=true;return}
+ if(t.state==="dwell"){let s=st(t.plan[t.curr].si);s.extraCrowd=(s.extraCrowd||0)+t.passengers;if(t.passengers)recordTicket(t,t.curr,t.passengers,"中止运输安置","按旅客选择办理未乘区间安置与适用退款，模型不计算金额");S.stats.alighted+=t.passengers;t.onboard=[];t.passengers=0;releaseTrack(t)}
+ t.state="cancelled";t.cancelPending=false;t.serviceState="停运；旅客安置";let f=stock(t.fleet);if(f&&f.assigned===t.id){f.assigned=null;f.status="TURN";f.readyAt=S.time+600;f.loc=t.plan[t.curr].si;f.service="停运后整备";}
+ notifyTrain(t,"停运信息");log(t.code+" 已在站内模拟中止，候车旅客进入安置队列。","gold","计划")
+}
+function applyCmd(c){
+ if(!c||c.status!=="待审核"||!c.recipients.every(r=>r.at!==null)){toast("尚未签收全部岗位回执，不可审核生效",true);if(c&&c.status==="待回执"){S.stats.invalid++;log(c.id+" 审核被拒：回执未齐。","gold","命令")}return}
+ let err=validateCmd(c,true);if(err){c.errors.push(err);S.stats.invalid++;log(c.id+" 审核拒绝："+err,"gold","命令");toast(err,true);return}
+ let t=CMD[c.type].scope==="train"?tr(c.target):null,g=CMD[c.type].scope==="seg"?sg(c.target):null,s=CMD[c.type].scope==="station"?st(c.target):null,w=CMD[c.type].scope==="work"?work(c.target):null,e=CMD[c.type].scope==="event"?ev(c.target):null,f=CMD[c.type].scope==="fleet"?stock(c.target):null;
+ switch(c.type){
+ case "PROTECT":e.stage=2;e.status="保护登记已确认";e.command=null;break;
+ case "EVENT_NOTICE":notifyAffected(e);e.stage=4;e.status="客运已联动；待复核";e.command=null;break;
+ case "RECOVER":if(!restoreEvent(e)){toast("施工或其他恢复条件仍待核实",true);return}e.command=null;break;
+ case "CLOSE_SEG":g.holds["manual:"+c.id]="人工限制";break;
+ case "OPEN_SEG":for(let k of Object.keys(g.holds))if(k.startsWith("manual:"))delete g.holds[k];break;
+ case "LIMIT":g.limits["manual:"+c.id]=+c.value;break;
+ case "UNLIMIT":for(let k of Object.keys(g.limits))if(k.startsWith("manual:"))delete g.limits[k];break;
+ case "HOLD":t.manualHold=true;break;
+ case "OVERTAKE":t.manualHold=true;t.yieldFor=c.value;log(t.code+" 站内待避 "+tr(c.value)?.code+"；快车仍按安全资源运行。","green","计划");break;
+ case "RENUMBER":{let old=t.code;t.code=String(c.value).trim().toUpperCase();notifyTrain(t,"车次由 "+old+" 变更");break}
+ case "RELEASE":t.manualHold=false;t.yieldFor=null;break;
+ case "TRACK":{let k=c.station==null?t.plan.findIndex((p,i)=>i>=t.curr&&p.actualA==null&&p.stop):t.plan.findIndex(p=>p.si===Number(c.station));if(t.state==="run"&&c.station==null)k=t.curr+1;t.plan[k].hint=+c.value;notifyTrain(t,"到发股道计划调整");break}
+ case "PLAN":
+ case "DWELL":{let k=c.station==null?Math.min(t.curr+(t.state==="run"?1:0),t.plan.length-1):t.plan.findIndex(p=>p.si===Number(c.station)),d=+c.value*60;
+  for(let j=k;j<t.plan.length;j++){let p=t.plan[j];if(p.actualA==null&&(j!==k||c.type==="PLAN"))p.arr+=d;if(p.actualD==null)p.dep+=d}
+  if(t.state==="dwell"&&k===t.curr)t.ready=Math.max(t.ready,t.plan[k].dep);notifyTrain(t,"阶段计划已调整");break}
+ case "CANCEL":cancelTrain(t);break;
+ case "EXTRA":{let x=addTrain(f.id,+c.extraDir,S.time+(+c.value)*60,"local",null,f.loc);ensureOD(x);message("计划调度",x.code+" 临时加开计划已发布，仍须安全接发。","green",{kind:"train",id:x.id});break}
+ case "STOCK":{let x=tr(c.value),old=stock(x.fleet);old.status="SERVICE";old.assigned=null;old.loc=x.plan[x.curr].si;old.service="待检修";old.readyAt=S.time+600;let a=createTask("fleetService",old.id,["动车所","车辆"],600,old.id+" 换底后检查确认",{kind:"fleet",id:old.id});f.status="RUN";f.assigned=x.id;x.fleet=f.id;x.model=f.model;x.cap=TYPES[f.model].cap;x.ready=Math.max(x.ready,S.time+180);notifyTrain(x,"模拟车底换型／座席复核");break}
+ case "NOTICE":notifyTrain(t,trainDelay(t)>0?"晚点 "+dur(trainDelay(t)):"计划／服务信息");break;
+ case "STATION":s.mode=c.value;s.localPermit={};break;
+ case "BLOCKMODE":{g.degraded=true;g.holds["manual:"+c.id]="闭塞状态保护";let e2=injectEvent("rbc",String(g.id));if(e2)g.degradedEvent=e2.id;break}
+ case "GUIDANCE":log(t.code+" 已登记受控接车协同请求；正常资源检测和保护条件不改变。","blue","联锁");break;
+ case "RESCUE":{let f2=S.fleet.find(f=>f.status==="HOT"&&!f.assigned&&f.loc!=null);if(f2){f2.status="SERVICE";f2.service="救援协调准备";let a=createTask("rescueReady",f2.id,["动车所","机务","车辆","客运"],120,t.code+" 救援资源 "+f2.id+" 就绪复核（不模拟实际救援运行）",{kind:"train",id:t.id});f2.readyAt=a.due}log(t.code+" 救援资源协调登记；不产生真实进路授权。","gold","动车");break}
+ case "WORKCLOSE":sg(w.seg).holds["work:"+w.id]="施工保护";w.state="已保护";break;
+ case "WORKOPEN":delete sg(w.seg).holds["work:"+w.id];w.state="销号";S.stats.workDone++;w.closed=S.time;break;
+ }
+ c.status="已执行";c.applied=S.time;S.stats.commandApplied++;log(c.id+" "+CMD[c.type].label+" 审核通过并在仿真中生效。","green","命令",{kind:"command",id:c.id});toast("命令审核生效");renderAll(true)
+}
+function closeCmd(c){if(!c||c.status!=="已执行")return toast("仅执行完成后可销号",true);
+ if(["CLOSE_SEG","BLOCKMODE"].includes(c.type)&&sg(c.target).holds["manual:"+c.id])return toast("人工保护仍有效；先通过解除命令处理。",true);
+ if(c.type==="LIMIT"&&sg(c.target).limits["manual:"+c.id]!=null)return toast("运行约束尚有效；先解除。",true);
+ if(["HOLD","OVERTAKE"].includes(c.type)&&tr(c.target)?.manualHold)return toast("人工扣停仍有效；先解除。",true);
+ if(c.type==="WORKCLOSE"&&work(c.target)?.state!=="销号")return toast("施工保护未销号。",true);
+ if(c.type==="PROTECT"&&ev(c.target)&&!ev(c.target).closed)return toast("事件仍在处置中。",true);
+ c.status="已销号";c.closed=S.time;log(c.id+" 教学台账销号。","green","命令");renderAll(true)
+}
+function deleteDraft(c){if(c?.status!=="草稿")return;if(c.eventId){let e=ev(c.eventId);if(e)e.command=null}S.commands=S.commands.filter(x=>x.id!==c.id);ui.command=null;renderAll(true)}
+
+// ================================================================
+// 7. 仿真时间、异步回执、自动自律申请、日志与存档。
+// ================================================================
+function prepareWork(w){
+ if(!w||w.state!=="计划")return toast("施工计划状态不允许准备",true);
+ if(S.time<w.start-180)return toast("训练天窗尚未进入准备窗口（提前3分钟）",true);
+ let g=sg(w.seg);g.entryLocks??={};g.entryLocks["work:"+w.id]=true;w.preparing=true;log(w.name+" 计划准备：模拟暂停新增进入，既有列车按安全状态出清。","gold","施工");toast("已准备天窗，等待区间完全出清，再办理保护命令")
+}
+function tick(){
+ if(!S.started||S.ended)return;S.time++;
+ for(let g of S.segments)for(let a of Object.values(g.blocks))for(let b of a)if(b.releaseAt!=null&&S.time>=b.releaseAt){b.occ=null;b.releaseAt=null}
+ for(let s of S.stations)for(let side of ["L","R"]){let r=s.throat[side];if(r?.until!=null&&S.time>=r.until)s.throat[side]=null}
+ for(let f of S.fleet){if(f.status==="TURN"&&S.time>=f.readyAt){f.status="READY";f.service=null;log(f.id+" 模拟折返整备完成。","green","动车")}}
+ for(let a of S.tasks){if(a.status==="待回执"&&S.time>=a.due){a.status="待确认";message(a.roles.join("／"),"模拟回执到达："+a.desc+"；请核对确认。","green",a.link)}}
+ for(let c of S.commands)if(c.status==="待回执"){
+  for(let r of c.recipients)if(r.at===null&&S.time>=r.due){r.at=S.time;message(r.role,c.id+" 已接收，等待调度员审核。","blue",{kind:"command",id:c.id})}
+  if(c.recipients.every(r=>r.at!==null)){c.status="待审核";c.acked=S.time;log(c.id+" 全部岗位回执齐全，待人工审核。","green","回执",{kind:"command",id:c.id})}
+ }
+ for(let h of S.handoffs)if(h.status==="待回执"&&S.time>=h.due){h.status=h.blocked?"待预报":"待核对";if(!h.blocked)message("相邻调度所",tr(h.train)?.code+" 交接预报接收回执：请核对。","green",{kind:"handoff",id:h.train})}
+ for(let w of S.works){
+  if(w.state==="计划"&&S.time>=w.start&&!w.alerted){w.alerted=true;message("施工调度",w.name+" 到达计划时间，请协调区段出清和安全保护。","gold",{kind:"work",id:w.id})}
+  if(w.state==="作业中"&&S.time>=w.finish){w.state="待销记";message("施工负责人",w.name+" 模拟作业结束，请办理现场复核／销记；线路仍保持保护。","gold",{kind:"work",id:w.id})}
+  if(w.state!=="销号"&&S.time>w.plannedEnd&&!w.overdue){w.overdue=true;log(w.name+" 超过模拟天窗结束时间，现有保护维持。","red","施工",{kind:"work",id:w.id});if(!S.events.some(e=>e.key==="workLate"&&e.target===w.id&&!e.closed))injectEvent("workLate",w.id)}
+ }
+ for(let e of S.events){if(!e.closed&&S.time>e.deadline&&!e.escalated){e.escalated=true;S.stats.complaints+=EDEF[e.key].protect==="service"?2:1;message("值班主任",e.id+" 模拟处置时限已超过，风险持续、考核扣分；保护不能跳过。","red",{kind:"event",id:e.id})}}
+ if(S.time%10===0)demandTick();
+ for(let t of S.trains){
+  if(t.state==="planned")trySpawn(t);
+  if(t.state==="dwell"){
+   if(t.extraDwell>0){t.ready+=t.extraDwell;t.extraDwell=0}
+   if(t.cancelPending){cancelTrain(t);continue}
+   if(S.time%5===0)boarding(t);
+   if(t.curr===t.plan.length-1){finishTrain(t);continue}
+   if(segOf(t)===3){let h=handoffFor(t);if(h.status==="待预报")messageOnce(t,"nearBoundary","相邻调度所",t.code+" 将到达分界口，待交接预报。","gold",{kind:"handoff",id:t.id})}
+   // 自动模式不跳过人工交接、局部权限、占用和保护。人工申请也使用同一判定。
+   if(S.auto&&st(t.plan[t.curr].si).mode==="auto"&&S.time>=t.ready){
+    let g=sg(segOf(t)),station=st(t.plan[t.curr].si);
+    if(g.entryLocks&&Object.keys(g.entryLocks).length){t.blockedReason="天窗准备，新进入暂停"}
+    else if(!tryDepart(t,false)){t.blockedReason=lockReason(t)||(!crossingAllowed(t,g)?"局界交接待核对":segmentHeld(g)?"区段保护":stationHeld(station)?"车站保护":"安全进路资源待空闲")}
+   }
+  }else if(t.state==="run")motion(t)
+ }
+ if(S.time%60===0)crowdTick();
+ for(let f of S.script)if(!f.done&&S.time>=f.at){f.done=true;injectEvent(f.key)}
+ if(S.randomEnabled&&S.time>=S.nextRandom){
+  S.nextRandom=S.time+rint(9,17)*60; if(S.events.filter(e=>!e.closed).length<7){let keys=Object.keys(EDEF).filter(k=>k!=="workLate");injectEvent(keys[rint(0,keys.length-1)])}
+ }
+ if(S.time%30===0){let problems=invariant();if(problems.length){S.failed=true;S.ended=true;S.paused=true;S.failReason="模型完整性保护："+problems.join("；");log(S.failReason,"red","系统");return}}
+ if(S.time>=S.end){S.paused=true;S.ended=true;log("模拟班次时间到；未闭环事项转入交接复盘。","gold","交班");ui.tab="stats"}
+}
+function invariant(){
+ let errors=[],where={};for(let t of S.trains){if(t.state==="run"){
+  const b=sg(t.segment)?.blocks[lane(t)]?.[t.block];if(b?.occ!==t.id)errors.push(t.code+" 未占有当前闭塞资源");let k=t.segment+":"+lane(t)+":"+t.block;if(where[k])errors.push("同一资源重复占用 "+k);where[k]=t.id;
+ }if(t.state==="dwell"){let q=sTrack(st(t.plan[t.curr].si),t.track);if(q?.occ!==t.id)errors.push(t.code+" 股道状态不一致")}
+ if(t.passengers<0||t.passengers>t.cap)errors.push(t.code+" 座席越界");
+ }return errors
+}
+function statsNow(){
+ let a=S.stats,all=S.trains.filter(t=>activeTrain(t)),waiting=S.stations.reduce((n,s)=>n+waitingStation(s.id),0);
+ let issued=S.commands.filter(c=>c.issued!=null).length,ack=S.commands.filter(c=>c.applied!=null).length,live=S.events.filter(e=>!e.closed).length;
+ let pt=a.arrivals?round(a.onTime/a.arrivals*100,1):100,mean=a.arrivals?round(a.delaySec/a.arrivals/60,1):0;
+ // 训练计分并非实际岗位考核；所有权重公开显示。
+ let score=S.failed?0:clamp(Math.round(100-mean*1.6-a.complaints*1.2-a.invalid*2-a.blocked*.3-live*4-S.events.filter(e=>e.escalated).length*5+a.completedEvents*1.4),0,100);
+ return {pt,mean,waiting,live,active:all.length,ack,issued,compliance:issued?round(ack/issued*100,1):100,score,done:S.trains.filter(t=>t.state==="done").length,cancel:S.trains.filter(t=>t.state==="cancelled").length}
+}
+function save(quiet=false){if(!S)return false;try{localStorage.setItem(KEY,JSON.stringify(S));if(!quiet)toast("本地班次存档已保存");return true}catch(e){if(!quiet)toast("浏览器拒绝本地保存，请用存档导出",true);return false}}
+function loadSave(){try{let data=JSON.parse(localStorage.getItem(KEY)||"null");if(data?.v===VERSION&&LINES[data.line]&&Array.isArray(data.trains)&&Array.isArray(data.stations)){S=data;S.paused=true;return true}}catch{}return false}
+function download(name,data,type="text/plain;charset=utf-8"){let blob=new Blob([data],{type});let a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+function reportText(){let v=statsNow(),a=S.stats;
+ return ["铁脉 · 虚构训练班次复盘（非事故等级认定）", "场景："+SCENARIOS[S.scenario].name+" / "+lineConfig().name,"时间："+timefmt(S.start,true)+"—"+timefmt(S.time,true),"考核："+(S.failed?"安全红线未通过："+S.failReason: "训练得分 "+v.score+"/100"),
+ "到达正点率："+v.pt+"%（模型3分钟容差）；平均到达晚点："+v.mean+"分钟；终到："+v.done+"；停运："+v.cancel,
+ "已接发："+a.departures+"；到达："+a.arrivals+"；客运登车："+a.boarded+"；退票："+a.refunds+"；改签安置："+a.rebooked+"；候车剩余："+v.waiting+"；投诉："+a.complaints,
+ "命令执行／已下发："+v.ack+"/"+v.issued+"；未闭环事件："+v.live+"；闭环："+a.completedEvents+"；联锁拒绝："+a.blocked+"；红线："+a.redline,
+ "交接："+a.handoff+"；施工销号："+a.workDone+"；重点帮扶："+a.assists,
+ "\n【交接未完事项】",...S.events.filter(e=>!e.closed).map(e=>e.id+" "+e.title+" · "+e.status),...S.commands.filter(c=>!["已销号","已执行"].includes(c.status)).map(c=>c.id+" "+CMD[c.type].label+" · "+c.status),...S.works.filter(w=>w.state!=="销号").map(w=>w.id+" "+w.name+" · "+w.state),...S.handoffs.filter(h=>h.status!=="已核对").map(h=>tr(h.train)?.code+" 局界 "+h.status),
+ "\n【完整命令台账】",...S.commands.map(c=>c.id+" "+CMD[c.type].label+" "+getTargetName(c.scope,c.target)+" "+c.status+" | 下发 "+timefmt(c.issued,true)+" | 回执 "+c.recipients.map(r=>r.role+":"+timefmt(r.at,true)).join("; ")+" | 审核 "+timefmt(c.applied,true)+" | 销号 "+timefmt(c.closed,true)+" | "+c.reason),
+ "\n【操作日志】",...S.log.map(l=>timefmt(l.t,true)+" ["+l.kind+"] "+l.text)].join("\n")
+}
+function endShift(){S.paused=true;S.ended=true;S.handover.push({at:S.time,open:S.events.filter(e=>!e.closed).map(e=>e.id),pending:S.commands.filter(c=>!["已执行","已销号"].includes(c.status)).map(c=>c.id)});log("交班：剩余事项已记录，生成训练复盘。","green","交班");ui.tab="stats";closeModal();save(true);renderAll(true)}
+// 额外约束补丁属于仿真引擎本身：准备天窗仅停止新进入，不停止已在区间的列车。
+const originalTryDepart=tryDepart;
+tryDepart=function(t,manual=false){if(t?.state==="dwell"&&segOf(t)!=null&&Object.keys(sg(segOf(t)).entryLocks||{}).length)return reject("施工天窗准备，暂停新进入，等待既有列车出清",manual,true);return originalTryDepart(t,manual)};
+const originalApply=applyCmd;
+applyCmd=function(c){let old=c?.status;originalApply(c);if(c&&old!=="已执行"&&c.status==="已执行"&&c.type==="WORKCLOSE"){let w=work(c.target);delete sg(w.seg).entryLocks?.["work:"+w.id]}};
+// ================================================================
+// 8. 多屏调度界面。所有动作都调用引擎，画面无独立写入安全资源入口。
+// ================================================================
+const NAV=[["ctc","◉","行车 / CTC"],["plan","⌗","运行图 / 计划"],["commands","▤","调度命令"],["passenger","♟","客运调度"],["fleet","▰","动车组调度"],["work","⚒","施工 / 天窗"],["events","⚠","防灾 / 事件"],["roles","☎","岗位 / 电话"],["stats","▥","考核 / 复盘"],["manual","◎","依据与帮助"]];
+const STATUS_CN={READY:"可用",HOT:"热备",RUN:"担当运行",ASSIGNED:"已分配",TURN:"折返整备",SERVICE:"整备／检修"};
+const btn=(name,action,id="",more="",kind="")=>`<button class="${kind}" data-action="${action}" data-id="${esc(id)}" ${more}>${name}</button>`;
+const chip=(s,k="")=>`<span class="tag ${k}">${esc(s)}</span>`;
+const badge=(s,k="")=>`<span class="badge ${k}">${esc(s)}</span>`;
+const bar=(v)=>`<div class="bar ${v>90?"bad":""}"><b style="width:${clamp(v,0,100)}%"></b></div>`;
+const card=(title,content,actions="",classname="")=>`<section class="card ${classname}"><div class="cardhead"><h2>${title}</h2><div class="btnrow">${actions}</div></div>${content}</section>`;
+const body=s=>`<div class="body">${s}</div>`;
+const empty=s=>`<div class="empty">${esc(s)}</div>`;
+const kv=(k,v)=>`<div class="kv"><span>${esc(k)}</span><span>${v}</span></div>`;
+const selectOptions=(rows,value)=>rows.map(([v,label])=>`<option value="${esc(v)}" ${String(v)===String(value)?"selected":""}>${esc(label)}</option>`).join("");
+function table(cols,rows){return `<div class="tablewrap"><table><thead><tr>${cols.map(x=>`<th>${x}</th>`).join("")}</tr></thead><tbody>${rows||`<tr><td colspan="${cols.length}" class="empty">暂无记录</td></tr>`}</tbody></table></div>`}
+function trClass(t){return chip(routeStatus(t),t.state==="run"?"good":t.state==="cancelled"?"bad":t.manualHold||t.faults.length?"bad":t.state==="dwell"?"warn":"blue")}
+function clsDelay(t){let d=trainDelay(t);return d?chip(dur(d),delayClass(d)>0?"bad":"warn"):chip("正点","good")}
+function go(tab){ui.tab=tab;ui.modal=null;closeModal();renderAll(true)}
+function select(kind,id,tab=null){ui.select={kind,id};if(tab)ui.tab=tab;renderAll(true)}
+function showModal(title,content,closable=true){ui.modal=title;$("#modalContent").innerHTML=`<div class="cardhead"><h2>${title}</h2>${closable?btn("✕","closeModal","","","ghost small"):""}</div><div class="body">${content}</div>`;$("#modal").hidden=false}
+function closeModal(){ui.modal=null;$("#modal").hidden=true}
+function renderTop(){
+ if(!S)return;
+ $("#clock").textContent=timefmt(S.time,true);$("#pause").textContent=S.paused?"▶ 继续":"Ⅱ 暂停";$("#pause").disabled=!S.started||S.ended;
+ $("#audiobtn").textContent="音效："+(ui.audio?"开":"关");$("#runbadge").textContent=S.failed?"考核中止":S.ended?"已交班":!S.started?"待接班":S.paused?"暂停":"运行中";
+ $("#runbadge").className="tag "+(S.failed?"bad":S.paused?"warn":"good");
+ document.querySelectorAll('[data-action="speed"]').forEach(b=>b.classList.toggle("active",+b.dataset.v===S.speed));
+ $("#scope").innerHTML=`<span class="pill">${esc(lineConfig().name)}</span> <span class="muted">${MODE_NAMES[S.mode]} · ${SCENARIOS[S.scenario].name} · ${S.era==="new"?"2026新车次制":"传统车次制"} · ${lineConfig().ctcs}</span>`;
+}
+function renderNav(){
+ const pending=S.commands.filter(c=>["待回执","待审核"].includes(c.status)).length,active=S.events.filter(e=>!e.closed).length,msg=S.messages.filter(m=>!m.read).length,task=S.tasks.filter(a=>a.status==="待确认").length;
+ let c={commands:pending,events:active,roles:msg+task,work:S.works.filter(w=>w.state!=="销号").length,plan:S.handoffs.filter(h=>h.status!=="已核对").length};
+ $("#nav").innerHTML='<div class="navlabel">运输组织 · 综合主岗</div>'+NAV.map(([key,icon,label])=>`<button class="navbtn ${ui.tab===key?"active":""}" data-action="nav" data-id="${key}"><span><b>${icon}</b> ${label}</span><em>${c[key]||""}</em></button>`).join("")+'<div class="navlabel">系统</div>'+btn("导入班次 JSON","import","","","ghost")+btn("📋 接班核对","handover","","","ghost");
+}
+function renderStatsCards(){
+ const v=statsNow();return `<div class="stats"><div class="stat"><small>模型正点率</small><strong>${v.pt}%</strong><i>≤3分仿真容差</i></div><div class="stat"><small>在线列车</small><strong>${v.active}</strong><i>已终到 ${v.done}</i></div><div class="stat"><small>全线候车</small><strong class="${v.waiting>5000?"gold":""}">${v.waiting}</strong><i>人 · 站车客流</i></div><div class="stat"><small>待闭环事件</small><strong class="${v.live?"gold":""}">${v.live}</strong><i>命令待审 ${S.commands.filter(c=>c.status==="待审核").length}</i></div><div class="stat"><small>安全红线</small><strong class="${S.stats.redline?"red":""}">${S.stats.redline}</strong><i>联锁拒绝 ${S.stats.blocked}</i></div></div>`
+}
+function signalColor(g,l){
+ if(segmentHeld(g)||g.entryLocks&&Object.keys(g.entryLocks).length)return "#ff6e7b";
+ let a=g.blocks[l];return a[0].occ?"#ff6e7b":a[1]?.occ?"#ffcb69":"#73e0a6"
+}
+function mapSVG(){
+ const W=1320,H=350,xs=S.stations.map((s,i)=>105+i*185),yD=128,yU=161;let out=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="抽象双线闭塞和车站联锁示意图"><defs><pattern id="mapGrid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#152c3c" stroke-width=".6"/></pattern></defs><rect width="1320" height="350" fill="#081725"/><rect width="1320" height="350" fill="url(#mapGrid)"/><text x="15" y="26" fill="#8aaebf" font-size="11">虚构区段 · 图形资源分配 / 非真实信号表示</text><text x="15" y="47" fill="#73c7fa" font-size="11">下行 →</text><text x="15" y="63" fill="#b7a7ff" font-size="11">← 上行</text>`;
+ const marker=(x,y,color,g,l)=>`<g class="svgclick" data-action="sel" data-kind="seg" data-id="${g.id}"><circle cx="${x}" cy="${y}" r="5" fill="${color}" stroke="#213c4c" stroke-width="2"><title>${esc(segName(g.id))} · ${l==="down"?"下":"上"}行模型信号</title></circle></g>`;
+ for(let g of S.segments){let x1=xs[g.a]+51,x2=xs[g.b]-51,span=x2-x1;
+  if(g.boundary)out+=`<rect x="${(x1+x2)/2-3}" y="57" width="6" height="230" rx="2" fill="#ba9cef" opacity=".25"/><line x1="${(x1+x2)/2}" y1="55" x2="${(x1+x2)/2}" y2="292" stroke="#bb9cf1" stroke-dasharray="5 4"/><text x="${(x1+x2)/2}" y="47" fill="#c4a9ee" font-size="10" text-anchor="middle">虚构局界</text>`;
+  let held=segmentHeld(g),lim=segLimit(g)<g.baseV,entry=g.entryLocks&&Object.keys(g.entryLocks).length;
+  out+=`<g class="svgclick" data-action="sel" data-kind="seg" data-id="${g.id}"><rect x="${x1-2}" y="91" width="${span+4}" height="90" rx="6" fill="${held?"#522a38":entry?"#4d422b":"#152a3a"}" opacity=".42"/><text x="${(x1+x2)/2}" y="98" fill="${held?"#ff9da5":lim?"#ffd47e":"#799cb1"}" font-size="9" text-anchor="middle">${g.length}km ${held?"保护":lim?segLimit(g)+"约束":entry?"准备":"正常"}</text></g>`;
+  for(let lc of ["down","up"]){let yy=lc==="down"?yD:yU,bb=g.blocks[lc],n=bb.length;out+=`<line x1="${x1}" x2="${x2}" y1="${yy}" y2="${yy}" stroke="#456a7f" stroke-width="2"/>`;
+   for(let j=0;j<n;j++){let k=lc==="down"?j:n-1-j,b=bb[j],x=x1+span*k/n+1,bw=span/n-2;let c=b.occ?"#e55b78":held?"#a44f56":lim?"#bc944e":entry?"#957b3f":"#426c80";out+=`<g class="svgclick" data-action="sel" data-kind="seg" data-id="${g.id}"><rect x="${x}" y="${yy-4}" width="${bw}" height="8" rx="2" fill="${c}" stroke="#122a37" stroke-width=".7"/><title>${esc(segName(g.id))} / ${lc==="down"?"下行":"上行"} B${j+1} ${b.occ?"占用 "+(tr(b.occ)?.code||b.occ):"空闲"}（仿真）</title></g>`;}
+   out+=marker(lc==="down"?x1-7:x2+7,yy,signalColor(g,lc),g,lc)
+  }
+ }
+ for(let s of S.stations){let x=xs[s.id],sel=ui.select.kind==="station"&&Number(ui.select.id)===s.id,held=stationHeld(s),crowd=waitingStation(s.id),ratio=crowd/s.crowdLimit;
+  out+=`<g class="svgclick" data-action="sel" data-kind="station" data-id="${s.id}"><rect x="${x-49}" y="70" width="98" height="218" rx="7" fill="${held?"#402832":sel?"#214453":"#162c3d"}" stroke="${held?"#ff7888":sel?"#64dec6":"#37556c"}" stroke-width="${sel?2:1}"/><text x="${x}" y="85" text-anchor="middle" fill="#dfedf1" font-weight="700" font-size="11">${esc(s.name)}</text><text x="${x}" y="99" text-anchor="middle" fill="#7f9fb4" font-size="9">${s.km}km · ${s.kind}</text><title>${esc(s.name)} — ${s.bureau}，${s.mode==="auto"?"自律概念":"站控概念"}</title></g>`;
+  for(let j=0;j<s.tracks.length;j++){let t=s.tracks[j],yy=115+j*18,occ=t.occ?tr(t.occ):null,r=t.reserved?tr(t.reserved):null,c=t.occ?"#c34e6b":t.reserved?"#3e81b1":"#395362";out+=`<g class="svgclick" data-action="sel" data-kind="${occ?"train":"station"}" data-id="${occ?occ.id:s.id}"><rect x="${x-42}" y="${yy}" width="84" height="13" rx="3" fill="${c}" stroke="#6a8898" stroke-width=".4"/><text x="${x-38}" y="${yy+9.7}" fill="#d0e2ec" font-size="8.5">${esc(t.name)}</text><text x="${x+38}" y="${yy+9.7}" fill="${occ?"#fff0f3":r?"#a9e6ff":"#94b5c9"}" font-size="8.4" text-anchor="end">${occ?occ.code:r?"锁 "+r.code:"空闲"}</text><title>${t.name} ${t.platform?"站台股道":"方向正线"} ${occ?"占用":r?"预约锁定":"空闲"}</title></g>`}
+  let lock=Object.values(s.throat).filter(Boolean).length;out+=`<text x="${x}" y="269" text-anchor="middle" fill="${held?"#ff8999":s.mode==="local"?"#ffd27a":"#7fdcc4"}" font-size="9">${held?"保护":s.mode==="local"?"站控":"自律"} · 咽喉锁 ${lock}</text><rect x="${x-40}" y="278" width="80" height="4" rx="2" fill="#2a4355"/><rect x="${x-40}" y="278" width="${clamp(ratio,0,1)*80}" height="4" rx="2" fill="${ratio>1?"#ff808c":"#5cdbb4"}"/><text x="${x}" y="302" fill="#adc1d0" font-size="9" text-anchor="middle">${crowd} 候车</text>`;
+ }
+ for(let t of S.trains)if(t.state==="run"){
+  let g=sg(t.segment),fraction=(t.block+t.pos/(g.length/g.count))/g.count,x1=xs[g.a]+51,x2=xs[g.b]-51,x=x1+(x2-x1)*(t.dir===1?fraction:1-fraction),y=t.dir===1?yD:yU;
+  let c=t.faults.length||t.manualHold?"#ff727c":delayClass(trainDelay(t))?"#ffca69":TYPES[t.model].color;let chosen=ui.select.kind==="train"&&ui.select.id===t.id;
+  out+=`<g class="svgclick" data-action="sel" data-kind="train" data-id="${t.id}"><rect x="${x-29}" y="${y-24}" width="58" height="16" rx="4" fill="${c}" stroke="${chosen?"#fff":"#0c1d28"}" stroke-width="${chosen?2:1}"/><path d="M${x-4} ${y-8}L${x+4} ${y-8}L${x} ${y-3}Z" fill="${c}"/><text x="${x}" y="${y-13}" font-size="10" text-anchor="middle" font-weight="700" fill="#07202a">${t.code}</text><title>${t.code} ${t.model}｜${Math.round(t.speed*3.6)}km/h｜${dur(trainDelay(t))}晚点｜${t.passengers}/${t.cap}人｜目标${st(t.plan[t.curr+1].si).name}</title></g>`
+ }
+ out+=`<text x="15" y="331" font-size="10" fill="#7b9bae">站场示意仅表达方向、股道、占用、咽喉与独立保护关系；不表示真实铁路线型/信号码序。</text></svg>`;return out
+}
+function graphSVG(){
+ const W=1160,H=340,L=104,R=1140,T=28,B=304,min=S.start-120,max=Math.max(S.end+900,S.start+4200),x=t=>L+(t-min)/(max-min)*(R-L),y=i=>T+i*(B-T)/(S.stations.length-1);
+ let o=`<svg id="runSVG" viewBox="0 0 ${W} ${H}" aria-label="抽象时空运行图" data-min="${min}" data-max="${max}" data-x0="${L}" data-x1="${R}"><defs><clipPath id="graphClip"><rect x="${L}" y="${T-5}" width="${R-L}" height="${B-T+10}"/></clipPath></defs><rect width="${W}" height="${H}" fill="#0b1a27"/>`;
+ for(let tt=Math.floor(min/300)*300;tt<=max;tt+=300)if(tt>=min){let xx=x(tt),major=tt%900===0;o+=`<line x1="${xx}" y1="${T}" x2="${xx}" y2="${B}" stroke="${major?"#375367":"#203646"}" stroke-dasharray="${major?"0":"4 5"}"/>`;if(major)o+=`<text x="${xx}" y="18" fill="#95b0c4" font-size="10" text-anchor="middle">${timefmt(tt)}</text>`}
+ for(let s of S.stations){let yy=y(s.id);o+=`<line x1="${L}" x2="${R}" y1="${yy}" y2="${yy}" stroke="#385064" stroke-width=".8"/><text x="8" y="${yy+4}" fill="#b2c9d6" font-size="11">${s.name}</text>`}
+ o+='<g clip-path="url(#graphClip)">';
+ for(let t of S.trains){let c=t.dir===1?"#66b2e4":"#b7a0e1",sel=ui.select.kind==="train"&&ui.select.id===t.id,color=sel?"#7affdc":c,pts=[];
+  for(let p of t.plan){pts.push(x(p.arr)+","+y(p.si));if(p.dep!==p.arr)pts.push(x(p.dep)+","+y(p.si))}
+  o+=`<polyline points="${pts.join(" ")}" fill="none" stroke="${color}" stroke-width="${sel?2:1}" opacity="${t.state==="cancelled"?.16:.48}" stroke-dasharray="4 4" class="svgclick" data-action="sel" data-kind="train" data-id="${t.id}"><title>${t.code} 基础/调整运行计划</title></polyline>`;
+  let ap=[];for(let p of t.plan){if(p.actualA!=null)ap.push(x(p.actualA)+","+y(p.si));if(p.actualD!=null)ap.push(x(p.actualD)+","+y(p.si))}
+  if(t.state==="run"){let g=sg(t.segment),r=(t.block+t.pos/(g.length/g.count))/g.count;ap.push(x(S.time)+","+(y(t.plan[t.curr].si)+(y(t.plan[t.curr+1].si)-y(t.plan[t.curr].si))*r))}
+  if(ap.length>1)o+=`<polyline points="${ap.join(" ")}" fill="none" stroke="${delayClass(trainDelay(t))?"#ffbd71":color}" stroke-width="${sel?2.7:1.9}" class="svgclick" data-action="sel" data-kind="train" data-id="${t.id}"/>`;
+  if(t.state!=="done"&&t.state!=="cancelled"&&(sel||ui.tab==="plan"))for(let i=0;i<t.plan.length;i++){let p=t.plan[i];if(p.actualD==null&&p.dep>=S.time-60){o+=`<circle cx="${x(p.dep)}" cy="${y(p.si)}" r="${sel?4:2.4}" fill="${color}" stroke="#071722" cursor="ew-resize" data-graph="${t.id}" data-pindex="${i}"><title>${t.code} ${st(p.si).name} ${timefmt(p.dep)}；拖动计划点→命令编辑</title></circle>`}}
+  if(t.plan[0].dep<max)o+=`<text x="${x(t.plan[0].dep)+4}" y="${y(t.origin)+(t.dir===1?-5:12)}" font-size="8" fill="${color}">${t.code}</text>`;
+ }
+ o+=`<line x1="${x(S.time)}" y1="${T}" x2="${x(S.time)}" y2="${B}" stroke="#62e7bc" stroke-width="2"/><line id="dragGhost" x1="0" x2="0" y1="${T}" y2="${B}" stroke="#ffd079" stroke-width="2" visibility="hidden"/></g><text x="8" y="326" fill="#8ba7ba" font-size="10">虚线=计划，实线=实际，绿竖线=当前时刻。可拖动未来计划点，变更须命令审核。</text></svg>`;return o
+}
+function trainTable(all=false){
+ let rows=S.trains.filter(t=>all||activeTrain(t)||t.state==="planned"&&t.plan[0].dep<S.time+25*60);
+ if(ui.filter==="active")rows=rows.filter(activeTrain);else if(ui.filter==="late")rows=rows.filter(t=>trainDelay(t)>=600);else if(ui.filter==="planned")rows=rows.filter(t=>t.state==="planned");
+ rows.sort((a,b)=>(activeTrain(b)?1:0)-(activeTrain(a)?1:0)||a.plan[0].dep-b.plan[0].dep);
+ return table(["车次 / 方向","车型 / 车底","状态","当前位置 / 目标","速度","晚点","载客","操作"],rows.map(t=>`<tr data-action="sel" data-kind="train" data-id="${t.id}" class="${ui.select.kind==="train"&&ui.select.id===t.id?"selected":""}"><td><b class="id mono">${t.code}</b><br><span class="sub">${roleName(t)} · ${t.kind==="express"?"大站快车":"站站停"}</span></td><td>${t.model}<br><span class="sub mono">${t.fleet}</span></td><td>${trClass(t)}</td><td>${t.state==="run"?segName(t.segment)+" B"+(t.block+1):st(t.plan[t.curr].si).name} <br><span class="sub">${t.curr+1<t.plan.length?"→ "+st(t.plan[t.curr+1].si).name:"终到"}</span></td><td class="mono">${Math.round(t.speed*3.6)} km/h</td><td>${clsDelay(t)}</td><td>${t.passengers}/${t.cap}${bar(t.passengers/t.cap*100)}</td><td>${btn("查看","sel",t.id,'data-kind="train"',"small")}</td></tr>`).join(""))
+}
+function tutorialBox(){
+ if(S.mode!=="tutorial")return "";let milestones=[
+ ["接班核对",S.started,"核对运行图、设备状态、待办事项后开始班次。"],
+ ["正常接发车",S.stats.departures>=1,"自律模式在股道、进路、闭塞条件满足时自动发车；点击车次查看。"],
+ ["命令下发",S.commands.some(c=>c.issued),"收到事件后，先报告核对，再编辑命令、下发。"],
+ ["岗位回执审核",S.stats.commandApplied>=1,"等待模拟岗位回执全部到达，在命令台点击审核生效。"],
+ ["跨局预报核对",S.stats.handoff>=1,"在运行图/计划台找到分界口交接，先预报、收回执、再核对。"],
+ ["事件闭环",S.stats.completedEvents>=1,"完成协同与客运、等待专业验证，再恢复审核及销号。"]
+ ];let next=milestones.find(m=>!m[1]);return card("教学任务",body(`<div class="steps">${milestones.map((m,i)=>`<span class="step ${m[1]?"done":next===m?"now":""}">${m[1]?"✓":i+1} ${m[0]}</span>`).join("")}</div><div class="sub">${next?next[2]:"教学重点已完成，可继续自由演练或交班查看复盘。"}</div>`))
+}
+function ctcPage(){
+ return renderStatsCards()+tutorialBox()+card("CTC · 全线抽象联锁与区间占用",`<div class="mapwrap">${mapSVG()}</div><div class="legend"><span><i style="background:#426c80"></i>空闲分区</span><span><i style="background:#e55b78"></i>列车占用</span><span><i style="background:#a44f56"></i>独立保护</span><span><i style="background:#bc944e"></i>约束/天窗准备</span><span><i style="background:#73e0a6"></i>模型可申请</span><span><i style="background:#3e81b1"></i>资源预约锁定</span><span>非真实信号表示。</span></div>`,btn("自律："+(S.auto?"开启":"关闭"),"auto","","",S.auto?"primary":"warn")+btn("事件注入","inject","","","small"))+card("时空运行图（概念仿真）",`<div class="rungraph">${graphSVG()}</div>`,btn("运行图调整","nav","plan","","small"))+card("列车工作清单",trainTable(false),`<select id="trainFilter" style="width:120px"><option value="all" ${ui.filter==="all"?"selected":""}>在线及近期开行</option><option value="active" ${ui.filter==="active"?"selected":""}>仅在线</option><option value="late" ${ui.filter==="late"?"selected":""}>晚点≥10m</option><option value="planned" ${ui.filter==="planned"?"selected":""}>计划</option></select>`)
+}
+function planPage(){
+ let list=S.handoffs;let rows=list.map(h=>{let t=tr(h.train);return `<tr><td><b class="id">${t?.code||h.train}</b><br>${t?roleName(t):""}</td><td>${chip(h.status,h.status==="已核对"?"good":h.blocked?"bad":"warn")}</td><td>${timefmt(h.reportAt,true)}</td><td>${timefmt(h.due,true)}</td><td>${h.blocked?"异常待复核":timefmt(h.verifyAt,true)}</td><td>${btn("预报","handoffReport",h.train,h.status!=="待预报"||h.blocked?"disabled":"","small")} ${btn("核对接收","handoffVerify",h.train,h.status!=="待核对"?"disabled":"","small")}</td></tr>`}).join("");
+ let plans=S.trains.filter(t=>t.state!=="done").map(t=>`<tr><td>${btn(t.code,"sel",t.id,'data-kind="train"',"small")}<br>${t.model}</td><td>${st(t.origin).name} → ${st(t.dest).name}</td><td>${timefmt(t.plan[0].dep,true)}</td><td>${timefmt(t.plan.at(-1).arr)}</td><td>${t.pre?tr(t.pre)?.code||t.pre:"始发车底"}<br><span class="sub">${t.fleet}</span></td><td>${trClass(t)}</td><td>${btn("调整","newCmd",t.id,'data-type="PLAN"',"small")}</td></tr>`).join("");
+ return renderStatsCards()+card("计划运行图 · 可拖动未来计划点",`<div class="rungraph">${graphSVG()}</div><div class="body sub">拖动小圆点后生成计划变更命令，计划冲突不会直接授权行车。采用固定演练速度、加减速与停站估计。</div>`,btn("临时加开","newCmd","","data-type=\"EXTRA\"","small")+btn("停运计划","newCmd","","data-type=\"CANCEL\"","small"))+
+ card("局界交接预报 / 接收核对",table(["列车","交接状态","预报时间","预计回执","核对记录","操作"],rows),btn("选列车预报","handoffNew","","","small"))+
+ card("基础图、日计划与车底接续",table(["车次","运行区段","始发","终到预报","车底接续","状态","计划"],plans))
+}
+function commandEditor(c){
+ if(!c)return empty("选择现有台账或新建一份演练命令。");
+ let d=CMD[c.type],editable=c.status==="草稿",dis=editable?"":"disabled",types=Object.entries(CMD).map(([k,x])=>[k,x.label]),targetOptions=targetsFor(d.scope),valueInput="";
+ if(editable&&!targetOptions.some(x=>String(x[0])===String(c.target)))targetOptions.unshift([c.target,getTargetName(c.scope,c.target)]);
+ if(["LIMIT","TRACK","PLAN","DWELL","EXTRA"].includes(c.type)){
+  let label={LIMIT:"模拟限值 km/h（非实际规则）",TRACK:"预定股道编号",PLAN:"调整分钟数（可正可负）",DWELL:"增加停站分钟数",EXTRA:"准备／开行延后分钟数"}[c.type];
+  valueInput=`<label>${label}<input id="cmdValue" type="number" value="${esc(c.value)}" ${dis}></label>`;
+ }
+ if(c.type==="OVERTAKE")valueInput=`<label>拟优先通过列车<select id="cmdValue" ${dis}>${selectOptions([["","请选择"],...S.trains.filter(t=>activeTrain(t)).map(t=>[t.id,t.code+" · "+roleName(t)])],c.value)}</select></label>`;
+ if(c.type==="RENUMBER")valueInput=`<label>新虚构车次（前缀+9xxx）<input id="cmdValue" type="text" placeholder="例如 G9101" value="${esc(c.value)}" ${dis}></label>`;
+ if(c.type==="STATION")valueInput=`<label>模拟权限移交<select id="cmdValue" ${dis}>${selectOptions([["local","非常站控概念"],["auto","分散自律概念"]],c.value)}</select></label>`;
+ if(c.type==="STOCK")valueInput=`<label>目标停稳在站列车<select id="cmdValue" ${dis}>${selectOptions([["","请选择"],...S.trains.filter(t=>t.state==="dwell").map(t=>[t.id,t.code+" · "+st(t.plan[t.curr].si).name])],c.value)}</select></label>`;
+ if(c.type==="EXTRA")valueInput+=`<label>模拟开行方向<select id="cmdDir" ${dis}>${selectOptions([[1,"下行 →"],[-1,"上行 ←"]],c.extraDir)}</select></label>`;
+ if(["TRACK","PLAN","DWELL"].includes(c.type)){
+  let t=tr(c.target);if(t)valueInput+=`<label>目标计划点<select id="cmdStation" ${dis}>${selectOptions([["","下一适用计划点"],...t.plan.filter((p,i)=>p.actualD==null&&i>=t.curr).map(p=>[p.si,st(p.si).name+" "+timefmt(p.dep)])],c.station??"")}</select></label>`;
+ }
+ let recipients=c.recipients.map(r=>`<div class="kv"><span>${esc(r.role)}</span><span>${r.at!==null?badge("✓ "+timefmt(r.at,true),"green"):r.due!==null?badge("待回执 "+timefmt(r.due,true),"gold"):badge("待下发")}</span></div>`).join("");
+ let controls=editable?btn("核对后下发","issueCmd",c.id,"","primary")+btn("撤销草稿","deleteDraft",c.id,"","small ghost"):c.status==="待审核"?btn("审核全部回执 · 生效","applyCmd",c.id,"","primary"):c.status==="已执行"?btn("台账销号","closeCmd",c.id,"","primary"):c.status==="待回执"?'<span class="tag warn">回执进行中 · 保持时钟运行</span>':chip("记录封存","good");
+ return `<div class="form"><div class="inline-note">教学命令记录：不是国铁正式文书样式。所有类型使用仿真编号、受令对象与范围，不输出可用于真实场景的操作指令。</div><div class="grid2"><label>编号<input type="text" value="${esc(c.id)}" disabled></label><label>发令岗位<input type="text" value="${esc(c.issuer)}" disabled></label></div>
+ <div class="grid2"><label>命令类别<select id="cmdType" ${dis} ${c.eventId?"disabled":""}>${selectOptions(types,c.type)}</select></label><label>范围／受令对象<select id="cmdTarget" ${dis} ${c.eventId?"disabled":""}>${editable?selectOptions(targetOptions,c.target):`<option>${esc(getTargetName(c.scope,c.target))}</option>`}</select></label></div><div class="sub">${esc(d.desc)}</div>
+ <div class="grid2">${valueInput}</div><label>演练原因及范围说明<textarea id="cmdReason" placeholder="填明原因、对象、责任岗位与适用范围（非真实命令格式）" ${dis}>${esc(c.reason)}</textarea></label>
+ <label class="checkbox"><input type="checkbox" id="cmdChecked" ${c.checked?"checked":""} ${dis}>我已核对对象、范围及全部受令岗位，理解未核对回执不得执行。</label><div class="panel-title">受令岗位与独立回执</div>${recipients}<div class="kv"><span>下发 / 审核</span><span class="mono">${timefmt(c.issued,true)} / ${timefmt(c.applied,true)}</span></div><div class="btnrow">${controls}${chip(c.status,c.status==="已执行"||c.status==="已销号"?"good":"warn")}</div>${c.errors.length?`<div class="inline-note warnnote">最近拒绝：${esc(c.errors.at(-1))}</div>`:""}</div>`
+}
+function commandsPage(){
+ let c=cmd(ui.command)||S.commands.at(-1);if(c)ui.command=c.id;
+ let rows=S.commands.slice().reverse().map(c=>`<tr class="${ui.command===c.id?"selected":""}"><td class="mono">${c.id}</td><td>${CMD[c.type].label}</td><td>${esc(getTargetName(c.scope,c.target))}</td><td>${chip(c.status,["已执行","已销号"].includes(c.status)?"good":c.status==="待审核"?"warn":"blue")}</td><td>${c.recipients.filter(r=>r.at!==null).length}/${c.recipients.length}</td><td>${timefmt(c.issued,true)}</td><td>${btn("打开","openCmd",c.id,"","small")}</td></tr>`).join("");
+ return card("命令编辑 / 登记审核",body(commandEditor(c)),btn("＋ 新建命令","newCmd","","data-type=\"CLOSE_SEG\"","primary"))+card("调度命令生命周期台账",table(["编号","类别","对象","状态","受令回执","下发","操作"],rows))
+}
+function passengerPage(){
+ const v=statsNow(),a=S.stats;
+ const tiles=S.stations.map(s=>{let n=waitingStation(s.id),p=round(n/s.crowdLimit*100);return `<div class="stationtile"><h3>${s.name} ${chip(s.kind)} ${s.limitSale?badge("限售","gold"):""}</h3><div class="kv"><span>候车 / 容量*</span><span><b class="mono">${n}</b> / ${s.crowdLimit} 人 ${bar(p)}</span></div><div class="kv"><span>站台待乘*</span><span>${S.trains.filter(t=>t.state==="dwell"&&t.plan[t.curr].si===s.id).reduce((n,t)=>n+t.tickets[t.curr].waiting,0)} 人</span></div><div class="kv"><span>服务感受*</span><span>${round(s.mood)} / 100 ${bar(s.mood)}</span></div><div class="kv"><span>重点待服务</span><span>${s.keyPax} 人；投诉 ${s.complaints}</span></div><div class="btnrow">${btn("分区引导","paxStation",s.id,'data-kind="guide"',"small")}${btn(s.limitSale?"解除限售":"限制新增发售","paxStation",s.id,'data-kind="sale"',"small")}${btn("重点帮扶","paxStation",s.id,'data-kind="assist"',"small")}</div></div>`}).join("");
+ const rows=S.trains.filter(t=>activeTrain(t)||t.state==="cancelled"||t.state==="planned"&&t.plan[0].dep<S.time+15*60).map(t=>`<tr><td>${btn(t.code,"sel",t.id,'data-kind="train"',"small")}</td><td>${t.passengers}/${t.cap} ${bar(t.passengers/t.cap*100)}</td><td>${t.tickets.reduce((n,q)=>n+q.waiting,0)}</td><td>${t.tickets.reduce((n,q)=>n+q.waitlist,0)}</td><td>${clsDelay(t)}<br><span class="sub">${levelText[delayClass(trainDelay(t))]}</span></td><td>${timefmt(t.notified||null,true)}</td><td><div class="btnrow">${btn("站车通报","paxTrain",t.id,'data-kind="notice"',"small")}${btn("自主退票","paxTrain",t.id,'data-kind="refund"',"small")}${btn("有座改签","paxTrain",t.id,'data-kind="rebook"',"small")}</div></td></tr>`).join("");
+ const ledger=S.ticketRecords.map(r=>`<tr><td>${timefmt(r.t,true)}</td><td>${r.train}</td><td>${r.station}</td><td>${r.type}</td><td>${r.n}</td><td>${esc(r.detail)}</td></tr>`).join("");
+ return `<div class="stats"><div class="stat"><small>候车人数</small><strong>${v.waiting}</strong></div><div class="stat"><small>模拟登车</small><strong>${a.boarded}</strong></div><div class="stat"><small>自主免费退票</small><strong>${a.refunds}</strong></div><div class="stat"><small>接续安置</small><strong>${a.rebooked}</strong></div><div class="stat"><small>旅客诉求</small><strong class="gold">${a.complaints}</strong></div></div>`+
+ card("车站客流与候车组织",body(`<div class="sub">* 候车容量、情绪、动作时长为训练估算。限售不会取消已售有效车票。</div><div class="cardgrid" style="margin-top:10px">${tiles}</div>`))+
+ card("晚点预报 / 客票变动 / 站车联动",table(["车次","车内","待乘","候补需求","晚点提示*","公布时刻","操作"],rows),btn("运行信息说明","nav","manual","","small"))+
+ card("票务及重点旅客服务台账",table(["时间","车次","车站","业务","人数","备注"],ledger))
+}
+function fleetPage(){
+ let rows=S.fleet.map(f=>{let t=tr(f.assigned),next=tr(f.next);return `<tr><td><b class="mono id">${f.id}</b><br>${f.model}</td><td>${chip(STATUS_CN[f.status]||f.status,f.status==="HOT"?"warn":f.status==="READY"?"good":"blue")}</td><td>${f.loc==null?"区间运行":st(f.loc).name}</td><td>${t?.code||"—"} → ${next?.code||"—"}</td><td>${f.service||"—"}<br><span class="sub">可用预报 ${timefmt(f.readyAt,true)}</span></td><td>${f.health}% ${bar(f.health)}<br><span class="sub">${f.km}km*</span></td><td>${btn("查看","sel",f.id,'data-kind="fleet"',"small")}</td></tr>`}).join("");
+ const n=S.fleet.filter(f=>f.status==="HOT").length,ready=S.fleet.filter(f=>f.status==="READY").length;
+ return card("动车所 · 车底状态与接续",body(`<div class="grid3"><div class="stat"><small>车底总数</small><strong>${S.fleet.length}</strong></div><div class="stat"><small>热备</small><strong class="gold">${n}</strong></div><div class="stat"><small>可用</small><strong>${ready}</strong></div></div><div class="inline-note" style="margin-top:10px">* 模拟车型运用、检修与折返参数均为训练值：仅同站、状态可用的车底可调配，不允许在区间更换，不以游戏时长替代真实检修要求。</div>`),btn("热备换型","newCmd","","data-type=\"STOCK\"","small")+btn("车底加开","newCmd","","data-type=\"EXTRA\"","small"))+card("车底交路与整备台账",table(["车底","状态","当前位置","当程→接续","整备作业","模拟状态","操作"],rows))
+}
+function workControls(w){
+ let g=sg(w.seg);let out="";
+ if(w.state==="计划"){out+=btn(w.preparing?"准备中":"准备天窗","workPrep",w.id,w.preparing?"disabled":"","small")+btn("保护命令","newCmd",w.id,'data-type="WORKCLOSE"',"small warn")}
+ if(w.state==="已保护")out+=btn("登记开工","workStart",w.id,"","small primary");
+ if(w.state==="作业中")out+=btn("路用资源登记 ["+(w.roadUnits||0)+"]","workUnit",w.id,"","small");
+ if(["待销记","超时待复核"].includes(w.state))out+=btn("现场复核","workVerify",w.id,"","small primary");
+ if(w.state==="复核中"){let a=S.tasks.find(a=>a.id===w.task);out+=btn("确认现场回执","confirmTask",w.task,a?.status!=="待确认"?"disabled":"","small")}
+ if(w.state==="已复核；待开通")out+=btn("恢复审核命令","newCmd",w.id,'data-type="WORKOPEN"',"small primary");
+ return out||chip(w.state,w.state==="销号"?"good":"warn")
+}
+function workPage(){
+ return card("施工调度 · 维修天窗",body('<div class="inline-note warnnote">演练仅表达计划、防护、既有列车出清、开工记录、施工结束、现场验证和恢复审核。不给出真实停送电、信号联锁试验或放行操作细则。时间到不会自动开通。</div>'),btn("＋ 创建天窗","workNew","","","primary"))+
+ card("天窗计划与作业登记",table(["计划","区段","计划时间","实际开始/结束","状态","操作"],S.works.map(w=>`<tr><td><b>${esc(w.name)}</b><br><span class="mono sub">${w.id}</span></td><td>${segName(w.seg)}<br>${chip(segmentEmpty(sg(w.seg))?"空闲":"占用",segmentEmpty(sg(w.seg))?"good":"bad")}</td><td>${timefmt(w.start)}—${timefmt(w.plannedEnd)}</td><td>${timefmt(w.actualStart)} / ${timefmt(w.finish)}</td><td>${chip(w.state,w.overdue?"bad":w.state==="销号"?"good":"warn")}${w.overdue?badge("超时","red"):""}</td><td><div class="btnrow">${workControls(w)}</div></td></tr>`).join("")))+
+ card("区段独立保护清单",table(["区段","占用","保护原因","运行约束*","操作"],S.segments.map(g=>`<tr><td>${segName(g.id)}</td><td>${Object.values(g.blocks).flat().filter(b=>b.occ).length} 分区</td><td>${Object.values(g.holds).map(esc).join("；")||"—"}${g.entryLocks&&Object.keys(g.entryLocks).length?"；天窗准备":""}</td><td>${segLimit(g)}km/h</td><td>${btn("查看","sel",g.id,'data-kind="seg"',"small")}</td></tr>`).join("")))
+}
+function evCard(e){
+ let d=EDEF[e.key],a=e.task?S.tasks.find(a=>a.id===e.task):null,c=e.command?cmd(e.command):null,labels=eventSteps(e);let action=e.closed?"":a?(a.status==="待确认"?btn("核对岗位回执","confirmTask",a.id,"","primary small"):chip("预计回执 "+timefmt(a.due,true),"warn")):c&&c.status!=="已执行"&&c.status!=="已销号"?btn("打开关联命令","openCmd",c.id,"","primary small"):btn(labels[Math.min(e.stage,5)][0],"eventStep",e.id,"","primary small");
+ return `<article class="event ${d.risk==="紧急"?"red":d.risk==="注意"?"gold":""}"><h3>${esc(e.title)} ${badge(d.risk,d.risk==="紧急"?"red":d.risk==="注意"?"gold":"")} ${e.closed?badge("已闭环","green"):""} <span class="sub mono">${e.id}</span></h3><div>${esc(getTargetName(e.scope,e.target))} · ${timefmt(e.opened,true)} · ${e.status}</div><div class="sub">${esc(d.note)} · 协同：${d.roles.join("、")}</div><div class="steps">${labels.map(([n,desc],i)=>`<span class="step ${i<e.stage?"done":i===e.stage?"now":""}" title="${esc(desc)}">${i+1} ${n}</span>`).join("")}</div><div class="btnrow">${action}${e.escalated?badge("处置超时","red"):""}${e.closed?"":chip("训练时限 "+timefmt(e.deadline,true),"warn")}</div></article>`
+}
+function eventsPage(){let open=S.events.filter(e=>!e.closed),closed=S.events.filter(e=>e.closed).reverse();return card("防灾 / 设备 / 客运应急事件",body('<div class="inline-note">所有事件均使用安全闭环状态机。按钮和动画是概念学习，不是现实应急处置标准；未知状态不解除保护。</div><div class="stack" style="margin-top:10px">'+(open.length?open.map(evCard).join(""):empty("目前未有待处置事件。可在沙盘中注入事件。"))+"</div>"),btn("＋ 注入演练事件","inject","","","primary")+btn("随机事件："+(S.randomEnabled?"开":"关"),"random","","","small"))+card("已闭环事件",body(closed.length?closed.map(evCard).join(""):empty("暂无完成事件")))}
+function messageRow(m){return `<div class="alertrow ${m.level}"><b>${m.level==="red"?"紧急":m.level==="gold"?"注意":"汇报"}</b><div><b style="color:#b9d4e5">${esc(m.from)}</b><br>${esc(m.text)}<div class="btnrow" style="margin-top:4px">${btn(m.read?"查看":"☎ 接收","openMsg",m.id,"","small")} ${m.link?btn("定位","link",m.link.id,'data-kind="'+m.link.kind+'"',"small ghost"):""}</div></div><time>${timefmt(m.t,true)}</time></div>`}
+function rolesPage(){
+ let rows=S.tasks.slice().reverse().map(a=>`<tr><td>${a.id}</td><td>${esc(a.desc)}<br><span class="sub">${a.roles.join(" / ")}</span></td><td>${chip(a.status,a.status==="已确认"?"good":"warn")}</td><td>${timefmt(a.due,true)}</td><td>${btn("核对回执","confirmTask",a.id,a.status!=="待确认"?"disabled":"","small primary")}</td></tr>`).join("");
+ return card("多岗位协同回执",table(["任务","内容 / 岗位","状态","预计/到达","操作"],rows))+card("来电 / 文字汇报",`<div class="body bigscroll">${S.messages.length?S.messages.map(messageRow).join(""):empty("暂无消息")}</div>`,btn("全部标记已读","readAll","","","small"))+card("组织层级（虚构）",body('<div class="grid3">'+["国铁集团 · 模拟统一计划","甲局集团调度所","乙局集团调度所","计划调度／列调／客调","动车调度／动车所／客运段","机务／车辆／工务／电务／供电","防灾监测中心","车站值班与站车客运","施工调度／现场负责人"].map(x=>`<div class="stationtile">${x}</div>`).join("")+"</div>"))
+}
+function statsPage(){
+ const v=statsNow(),a=S.stats;let red=S.failed?'<div class="inline-note warnnote">安全红线考核终止：'+esc(S.failReason)+'。模型拒绝不安全操作，没有真实事故模拟或等级认定。</div>':"";
+ return card("当班成绩单",body(red+`<div class="grid3"><div class="stat"><small>训练评分</small><strong class="${v.score<60?"red":""}">${v.score}/100</strong><i>公开训练权重；非真实岗位资格评分</i></div><div class="stat"><small>到达正点率</small><strong>${v.pt}%</strong><i>≤3分钟容差假设</i></div><div class="stat"><small>平均晚点</small><strong class="gold">${v.mean} 分</strong></div><div class="stat"><small>命令执行 / 已下发</small><strong>${v.ack}/${v.issued}</strong><i>回执全数确认后执行</i></div><div class="stat"><small>事件闭环</small><strong>${a.completedEvents}</strong><i>未闭环 ${v.live}</i></div><div class="stat"><small>安全拒绝 / 红线</small><strong class="${a.redline?"red":""}">${a.blocked}/${a.redline}</strong></div><div class="stat"><small>登车／下车</small><strong>${a.boarded}/${a.alighted}</strong></div><div class="stat"><small>退票／安置</small><strong>${a.refunds}/${a.rebooked}</strong></div><div class="stat"><small>旅客诉求</small><strong class="gold">${a.complaints}</strong></div></div><p class="sub">评分：100 − 平均晚点×1.6 − 投诉×1.2 − 无效申请×2 − 联锁拒绝×0.3 − 未闭环×4 − 超时×5 + 闭环×1.4；红线考核失败为0分。所有参数只属于本游戏。</p>`),btn("下载完整复盘","report","","","primary")+btn(S.ended?"新班次":"结束并交班","end","","","warn"))+
+ card("交接班摘要 / 复盘记录",body(`<pre class="reportbox bigscroll">${esc(reportText().split("【完整命令台账】")[0])}</pre>`))+
+ card("操作审计日志",`<div class="body bigscroll">${S.log.slice().reverse().map(l=>`<div class="alertrow ${l.level}"><b>${esc(l.kind)}</b><div>${esc(l.text)}</div><time>${timefmt(l.t,true)}</time></div>`).join("")}</div>`,btn("导出记录","export","","","small"))
+}
+function manualPage(){return card("规则依据 · 必须读懂的边界",body(`<div class="inline-note warnnote">本系统为独立离线学习模拟，未获得高铁现行全部规章的完整许可内容或真实站段《站细》，不声称具备上岗实训资质。公开文献只映射其可核实的原则。具体调度命令格式、异常列控/联锁处置、救援技术参数、临时限速值等未复刻；不用于现实行动。</div><h3 class="panel-title">当前公开依据（2026-12-28核查）</h3><ul class="ref">${SOURCES.map(([n,u,d])=>`<li><a href="${u}" target="_blank" rel="noopener noreferrer">${esc(n)}</a><br><span class="sub">${esc(d)}</span></li>`).join("")}</ul><h3 class="panel-title">技术抽象与训练假设</h3><ul class="ref"><li>CTC 自律只在联锁资源、模型许可、车底、车站、局界、独立保护都满足时申请；站控表现为独立回执，不允许绕过安全约束。</li><li>双线模型按方向分区；列控、RBC、站内咽喉、道岔锁闭和信号只作抽象资源状态，不实现真实报文及设备操控；速度采用游戏运动积分。</li><li>G/T/K/D/C 为2026-12-28后公开编码类别示例；传统模式兼容 G/D/C。局名、站名、车次数字和线路能力全部虚构。</li><li>旅客10/30/60分钟仅是训练告警等级，不是法规统一处置时限或退票权门槛。免费退票模拟遵循公开规则：延误公布后未乘车且实际开车前可依规办理，停运情形独立处理；模拟票务不计算金额。</li><li>车型能力、定员、停站、制动、回执时间、天窗和考核分值均为估算；160km/h动力集中动车组只在低速接续型线路演练。</li><li>红线是游戏拒绝与考核失败，系统没有越权放行接口，没有真实事故分类。</li></ul><h3 class="panel-title">操作指引</h3><p class="sub">主台点击列车、站、区间 → 右侧检查与操作。命令面板编辑、勾选范围核对、下发、等待回执、审核生效及销号。时空图拖动未来计划点。事件台逐步完成核对、保护、协同、客运、验证、恢复。车底和施工必须等待状态就绪。按空格暂停/继续（在输入框中不会触发），浏览器本地存档或导出 JSON。</p>`))}
+function inspect(){
+ let k=ui.select.kind,id=ui.select.id;let c="";
+ if(k==="train"){
+  let t=tr(id);if(!t)return empty("列车不存在");
+  let p=t.plan[t.curr],next=t.plan[t.curr+1],s=st(p.si);
+  c=`<div style="display:flex;align-items:center;gap:9px"><strong class="mono" style="font-size:24px;color:#8ee5f3">${t.code}</strong>${trClass(t)}</div>`+
+   kv("车型 / 车底",esc(t.model)+"<br><span class='sub mono'>"+esc(t.fleet)+"</span>")+
+   kv("担当范围",esc(st(t.origin).name+" → "+st(t.dest).name))+
+   kv("方向／状态",roleName(t)+" · "+esc(t.serviceState))+
+   kv("位置",t.state==="run"?esc(segName(t.segment))+" · B"+(t.block+1):esc(s.name)+(t.track?" "+t.track+"道":""))+
+   kv("目标 / 计划",next?esc(st(next.si).name)+" "+timefmt(next.arr):"终到")+
+   kv("模型速度",`<b class="mono">${round(t.speed*3.6,1)} km/h</b> / ${Math.min(TYPES[t.model].v,lineConfig().v)}`)+
+   kv("载客 / 容量*",`${t.passengers} / ${t.cap}${bar(t.passengers/t.cap*100)}`)+kv("晚点估计",clsDelay(t))+
+   kv("安全状态",lockReason(t)?badge(lockReason(t),"red"):chip(t.arrRoute?"接车资源已锁":"正常申请中","good"))+
+   (t.blockedReason?`<div class="inline-note warnnote">${esc(t.blockedReason)}</div>`:"")+
+   '<div class="divider"></div><div class="btnrow">'+
+   (t.state==="dwell"?btn("申请发车进路","depart",id,"","primary small"):t.state==="run"?btn("申请接车进路","arriveRoute",id,"","primary small"):"")+
+   btn(t.manualHold?"解除扣停":"扣停／待避","newCmd",id,'data-type="'+(t.manualHold?"RELEASE":"HOLD")+'"',"small warn")+
+   btn("股道变更","newCmd",id,'data-type="TRACK"',"small")+btn("停站调整","newCmd",id,'data-type="DWELL"',"small")+btn("阶段计划","newCmd",id,'data-type="PLAN"',"small")+btn("待避／越行","newCmd",id,'data-type="OVERTAKE"',"small")+btn("变更车次","newCmd",id,'data-type="RENUMBER"',"small")+
+   btn("站车通报","newCmd",id,'data-type="NOTICE"',"small")+btn("停运计划","newCmd",id,'data-type="CANCEL"',"small danger")+btn("救援协同","newCmd",id,'data-type="RESCUE"',"small")+btn("受控接车申请","newCmd",id,'data-type="GUIDANCE"',"small")+"</div>";
+  let loc=t.state==="run"&&next?st(next.si):s;if(loc.mode==="local")c+=`<div class="divider"></div>${btn("站控联络 / 申请车站回执","localRequest",t.id,'data-station="'+loc.id+'"',"small warn")}`;
+  if(t.plan.at(-1).si!==t.origin)c+=`<div class="divider"></div>${btn("分界口交接预报","handoffReport",t.id,"","small")}`;
+  c+='<div class="panel-title">未发生计划点 / 到发时刻</div><div class="scroll" style="max-height:210px">'+t.plan.map((p,i)=>`<div class="kv"><span>${esc(st(p.si).name)} ${p.stop?"停":"通"}</span><span class="mono">${timefmt(p.actualA??p.arr)} / ${timefmt(p.actualD??p.dep)} ${p.hint?badge(p.hint+"道"):""}</span></div>`).join("")+"</div>";
+  if(next)c+=`<div class="divider"></div><div class="sub">售票模拟：按该站至终点的实际区间容量检查。</div>${btn("新增25人售票需求","paxSell",t.id,'data-station="'+next.si+'"',"small")}`;
+ }else if(k==="station"){
+  let s=st(id);if(!s)return empty("车站不存在");let n=waitingStation(s.id);c=`<h3 style="margin:0 0 9px">${s.name} ${chip(s.kind)}</h3>`+
+   kv("担当局",esc(s.bureau))+kv("控制模式",chip(s.mode==="auto"?"分散自律概念":"非常站控概念",s.mode==="auto"?"good":"warn"))+
+   kv("设备状态",stationHeld(s)?badge("独立保护","red"):chip("正常模型状态","good"))+
+   kv("候车压力",n+" / "+s.crowdLimit+" 人"+bar(n/s.crowdLimit*100))+kv("站端咽喉","L: "+(s.throat.L?tr(s.throat.L.train)?.code+" "+s.throat.L.kind:"空闲")+"<br>R: "+(s.throat.R?tr(s.throat.R.train)?.code+" "+s.throat.R.kind:"空闲"))+
+   '<div class="panel-title">股道占用与预约</div>'+s.tracks.map(t=>kv(t.name,t.occ?btn(tr(t.occ)?.code||t.occ,"sel",t.occ,'data-kind="train"',"small danger"):t.reserved?chip("预约锁定 "+tr(t.reserved)?.code,"blue"):chip(t.platform?"空闲·站台":"空闲·正线","good"))).join("")+
+   '<div class="divider"></div><div class="btnrow">'+btn(s.mode==="auto"?"申请站控协同":"申请恢复自律","newCmd",s.id,'data-type="STATION" data-value="'+(s.mode==="auto"?"local":"auto")+'"',"small warn")+btn("加派引导","paxStation",s.id,'data-kind="guide"',"small")+btn("重点帮扶","paxStation",s.id,'data-kind="assist"',"small")+btn(s.limitSale?"解除限售":"新增售票约束","paxStation",s.id,'data-kind="sale"',"small")+"</div>";
+ }else if(k==="seg"){
+  let g=sg(id);if(!g)return empty("区段不存在");c=`<h3 style="margin:0 0 9px">${segName(g.id)}</h3>`+kv("区段长度*",g.length+"km，"+g.count+"分区/方向")+kv("局界",g.boundary?badge("跨局交接","gold"):chip("局管内概念"))+kv("模拟速度约束",segLimit(g)+" km/h")+kv("独立保护",Object.values(g.holds).length?esc(Object.values(g.holds).join("；")):chip("无人工停用","good"))+kv("模型列控/闭塞",lineConfig().ctcs+" / 双线资源占用")+kv("RBC/列控中心概念",g.degraded||segmentHeld(g)?badge("许可保护／未知","red"):chip("模型资源检测可靠","good"))+kv("天窗准备",g.entryLocks&&Object.keys(g.entryLocks).length?badge("新进入暂停","gold"):chip("未准备","good"));
+  for(let lc of ["down","up"]){c+=`<div class="panel-title">${lc==="down"?"下行 →":"上行 ←"} 占用状态</div>`+g.blocks[lc].map((b,i)=>kv("模型B"+(i+1),b.occ?btn(tr(b.occ)?.code||b.occ,"sel",b.occ,'data-kind="train"',"small danger"):chip("空闲","good"))).join("")}
+  c+='<div class="divider"></div><div class="btnrow">'+btn("限制区段通行","newCmd",id,'data-type="CLOSE_SEG"',"small danger")+btn("解除人工限制","newCmd",id,'data-type="OPEN_SEG"',"small")+btn("临时运行约束","newCmd",id,'data-type="LIMIT"',"small warn")+btn("解除人工速度约束","newCmd",id,'data-type="UNLIMIT"',"small")+btn("闭塞异常保护","newCmd",id,'data-type="BLOCKMODE"',"small")+btn("创建天窗","workNew",id,"","small")+"</div>";
+ }else if(k==="event"){let e=ev(id);return e?evCard(e):empty("选择事件")}
+ else if(k==="work"){let w=work(id);return w?kv("施工计划",esc(w.name))+kv("区段",segName(w.seg))+kv("状态",chip(w.state,"warn"))+kv("计划",timefmt(w.start)+"—"+timefmt(w.plannedEnd))+kv("区段空闲",segmentEmpty(sg(w.seg))?chip("空闲","good"):badge("占用","red"))+"<div class='btnrow'>"+workControls(w)+"</div>":empty("选择天窗")}
+ else if(k==="fleet"){let f=stock(id);return f?kv("车底",`<b class="mono">${esc(f.id)}</b>`)+kv("状态",chip(STATUS_CN[f.status]||f.status,"blue"))+kv("所在站",f.loc==null?"区间运行":st(f.loc).name)+kv("当前担当",tr(f.assigned)?.code||"—")+kv("下一接续",tr(f.next)?.code||"—")+kv("整备状态",f.service||"—")+'<div class="btnrow">'+btn(f.status==="HOT"?"取消热备":"设置热备","hot",f.id,"","small")+btn("一级检修*","fleetService",f.id,'data-kind="一级检修"',"small")+btn("上水吸污*","fleetService",f.id,'data-kind="上水吸污"',"small")+btn("洗车*","fleetService",f.id,'data-kind="洗车"',"small")+btn("热备换型","newCmd",f.id,'data-type="STOCK"',"small warn")+btn("临时加开","newCmd",f.id,'data-type="EXTRA"',"small")+"</div>":empty("选择车底")}
+ else if(k==="handoff"){let t=tr(id),h=t?handoffFor(t):null;return h?kv("交接列车",esc(t.code))+kv("状态",chip(h.status,h.blocked?"bad":"warn"))+kv("预报",timefmt(h.reportAt,true))+kv("接收回执",timefmt(h.due,true))+kv("核对",timefmt(h.verifyAt,true))+"<div class='btnrow'>"+btn("发送预报","handoffReport",id,"","primary small")+btn("核对接收","handoffVerify",id,"","small")+"</div>":empty("选择交接")}
+ else if(k==="command"){let c=cmd(id);return c?kv("命令",esc(c.id))+kv("类别",CMD[c.type].label)+kv("状态",chip(c.status))+btn("打开台账","openCmd",id,"","primary small"):empty("选择命令")}
+ return c||empty("点击线路图或工作清单")
+}
+function rightPanel(){
+ let pending=S.tasks.filter(a=>a.status==="待确认"),alerts=S.log.filter(l=>["red","gold"].includes(l.level)).slice(-14).reverse(),msgs=S.messages.slice(0,7);
+ $("#right").innerHTML=card("对象检查 / 作业台",body(inspect()),chip(ui.select.kind==="train"?"列车":ui.select.kind==="seg"?"区间":ui.select.kind==="station"?"站":"联动","blue"))+
+ card("岗位回执待确认",body(pending.length?pending.map(a=>`<div class="event"><div>${esc(a.desc)}</div><div class="btnrow">${btn("确认","confirmTask",a.id,"","small primary")}</div></div>`).join(""):empty("暂无待确认岗位回执")),btn("全部","nav","roles","","small"))+
+ card("实时告警",`<div class="body scroll">${alerts.length?alerts.map(l=>`<div class="alertrow ${l.level}"><b>${l.level==="red"?"紧急":"注意"}</b><div>${esc(l.text)}${l.link?'<br>'+btn("定位","link",l.link.id,'data-kind="'+l.link.kind+'"',"small ghost"):""}</div><time>${timefmt(l.t,true)}</time></div>`).join(""):empty("暂无紧急告警")}</div>`)+
+ card("来电 / 文字消息",`<div class="body scroll">${msgs.length?msgs.map(messageRow).join(""):empty("暂无岗位消息")}</div>`,btn("消息台","nav","roles","","small"));
+}
+function renderAll(force=false){
+ if(!S)return;renderTop();if(ui.graph&&!force)return;if(!force&&document.activeElement?.matches("input,select,textarea"))return;
+ renderNav();let page={ctc:ctcPage,plan:planPage,commands:commandsPage,passenger:passengerPage,fleet:fleetPage,work:workPage,events:eventsPage,roles:rolesPage,stats:statsPage,manual:manualPage}[ui.tab]||ctcPage;
+ let main=$("#main");let prior=[...document.querySelectorAll(".scroll,.bigscroll,.mapwrap,.rungraph,.tablewrap")].map(el=>[el.scrollTop,el.scrollLeft]);main.innerHTML=page();rightPanel();
+ if(!force)[...document.querySelectorAll(".scroll,.bigscroll,.mapwrap,.rungraph,.tablewrap")].forEach((el,i)=>{if(prior[i]){el.scrollTop=prior[i][0];el.scrollLeft=prior[i][1]}});
+ // 动态更新不主动滚动页面，弹窗与输入保持独立。
+ if(force){} 
+}
+function openCommand(id){ui.command=id;ui.tab="commands";ui.select={kind:"command",id};renderAll(true)}
+function openLink(kind,id){if(kind==="command")openCommand(id);else if(kind==="event")select(kind,id,"events");else if(kind==="work")select(kind,id,"work");else if(kind==="handoff")select(kind,id,"plan");else if(kind==="fleet")select(kind,id,"fleet");else select(kind,id)}
+function showNew(){
+ if(S&&!S.ended&&S.started){S.paused=true;save(true)}
+ showModal("接班配置 · 新建训练班次",`<div class="introhero"><h1>铁脉 · 综合调度实验室</h1><p>从一张运行图开始，协调行车、客运、动车、施工、防灾和相邻调度。严禁越过未知状态与联锁保护。</p><span class="tag good">单文件 · 完全离线</span> <span class="tag warn">虚构线路 · 非真实作业工具</span></div>
+ <div class="form"><div class="grid2"><label>演练模式<select id="modeSelect">${selectOptions(Object.entries(MODE_NAMES),ui.mode)}</select></label><label>区段模板<select id="lineSelect">${selectOptions(Object.entries(LINES).map(([k,v])=>[k,v.name]),ui.line)}</select></label></div><label>场景包<select id="scenarioSelect">${selectOptions(Object.entries(SCENARIOS).map(([k,v])=>[k,v.name]),ui.scenario)}</select></label><div id="scenarioDescription" class="inline-note">${SCENARIOS[ui.scenario].desc}</div><label>车次编码时代<select id="eraSelect">${selectOptions([["new","2026-12-28新制（G/T/K/D/C）"],["old","传统训练（G/D/C）"]],ui.era)}</select></label>
+ <div class="panel-title">接班核对清单（训练）</div><label class="checkbox"><input type="checkbox" class="startCheck">核对虚构基础运行图、日计划、跨局交接事项、车底接续。</label><label class="checkbox"><input type="checkbox" class="startCheck">核对站场状态、设备保护、施工天窗及防灾预警。</label><label class="checkbox"><input type="checkbox" class="startCheck">核对客流、重点旅客、晚点信息与未闭环事项。</label><label class="checkbox"><input type="checkbox" class="startCheck">我理解这是独立概念仿真，不可用于真实铁路指挥。</label><div class="btnrow">${btn("确认接班 · 开始仿真","startNew","","","primary")}${S.started&&!S.ended?btn("返回当前班次","closeModal","","","ghost"):""}${btn("导入 JSON 存档","import","","","ghost")}</div></div>`,false)
+}
+function startNew(){
+ if([...document.querySelectorAll(".startCheck")].some(x=>!x.checked))return toast("请完成四项接班核验",true);
+ let line=$("#lineSelect").value,mode=$("#modeSelect").value,scenario=$("#scenarioSelect").value,era=$("#eraSelect").value;
+ newState(line,mode,scenario,era,Math.floor(Date.now()%4294967295));S.randomEnabled=mode==="sandbox"||mode==="disaster";S.trains.forEach(ensureOD);S.started=true;S.paused=false;S.shiftChecks=["计划交接","设备施工与防灾","客流重点旅客","训练免责声明"];S.handover.push({at:S.time,checks:S.shiftChecks});log("接班核对完成：允许启动虚构训练班次。","green","接班");ui.tab="ctc";ui.select={kind:"station",id:0};ui.command=null;ui.filter="all";closeModal();save(true);renderAll(true);toast("接班成功！时钟已按10×运行")
+}
+function showInject(){showModal("注入虚构应急事件",`<div class="form"><label>事件类型<select id="eventType">${selectOptions(Object.entries(EDEF).map(([k,d])=>[k,d.name+" · "+d.risk]),"rain")}</select></label><label>影响范围（自动选择也可）<select id="eventTarget"><option value="">按仿真状态自动选择</option>${selectOptions(S.segments.map(g=>[g.id,segName(g.id)]),"")}</select></label><div class="inline-note warnnote">注入事件只影响此虚构仿真，不会调用任何真实系统。</div>${btn("创建事件","injectConfirm","","","primary")}</div>`)}
+function showWork(id){showModal("建立模拟天窗计划",`<div class="form"><label>区段<select id="workSeg">${selectOptions(S.segments.map(g=>[g.id,segName(g.id)]),id===""?1:id)}</select></label><label>作业计划名称<input id="workName" type="text" value="工电综合维修"></label><div class="grid2"><label>计划开始：距现在（分钟）<input id="workStartMin" type="number" min="3" max="60" value="5"></label><label>模拟作业时长（分钟）<input id="workDuration" type="number" min="3" max="45" value="8"></label></div><div class="inline-note">创建计划不等于允许作业；准备阶段控制新进入，需空闲、命令回执与审核方可登记开工。</div>${btn("创建计划","workCreate","","","primary")}</div>`)}
+function showHandoff(){showModal("选择列车交接预报",`<div class="form"><label>拟交接列车<select id="handoffTrain">${selectOptions(S.trains.filter(t=>!["done","cancelled"].includes(t.state)).map(t=>[t.id,t.code+" · "+roleName(t)]),"")}</select></label>${btn("发送预报","handoffChosen","","","primary")}</div>`)}
+function showMsg(id){
+ let m=S.messages.find(m=>m.id===id);if(!m)return;m.read=true;
+ showModal("☎ 模拟来电 · "+esc(m.from),`<div class="introhero"><div class="sub">${timefmt(m.t,true)} / ${m.level==="red"?"紧急":"岗位汇报"}</div><p>${esc(m.text)}</p></div><div class="inline-note">记录与正式命令独立。口头回复只记录协调意见，不授权实际进路或恢复。</div><label class="form" style="margin-top:10px">口头协调备注<textarea id="replyText" placeholder="收到，保持模型保护，核对影响范围；按任务流程等待回执。"></textarea></label><div class="btnrow">${btn("登记回复","replyMsg",id,"","primary")}${m.link?btn("打开关联事项","link",m.link.id,'data-kind="'+m.link.kind+'"',"small"):""}${btn("转入正式命令","newCmd","","data-type=\"CLOSE_SEG\"","small")}</div>`);renderAll(true)
+}
+function showEnd(){if(!S.started)return toast("尚未接班",true);if(S.ended){go("stats");return}S.paused=true;showModal("交班确认 / 复盘",`<div class="form"><p>班次结束后保留所有未闭环事项和台账，不自动解除任何保护。</p>${kv("未闭环事件",S.events.filter(e=>!e.closed).length)}${kv("待办命令",S.commands.filter(c=>["草稿","待回执","待审核"].includes(c.status)).length)}${kv("在途列车",S.trains.filter(t=>t.state==="run").length)}<label class="checkbox"><input id="endCheck" type="checkbox">我已核对未完事项、设备状态与施工记录，以训练复盘为目的结束班次。</label><div class="btnrow">${btn("确认交班","endConfirm","","","primary")}${btn("返回继续","closeModal","","","ghost")}</div></div>`)}
+
+// ================================================================
+// 9. 控件事件、保存/恢复、运行图拖拽和时钟。
+// ================================================================
+document.addEventListener("click",e=>{
+ const b=e.target.closest("[data-action]");if(!b||b.disabled)return;
+ let action=b.dataset.action,id=b.dataset.id??"",kind=b.dataset.kind,type=b.dataset.type;
+ if(!S&&action!=="startNew")return;
+ const harmless=["nav","sel","link","openCmd","openMsg","closeModal","new","startNew","save","export","import","report","audio","end","handover","endConfirm","readAll","replyMsg","modeCard"];
+ if(S.ended&&!harmless.includes(action)){toast("班次已结束，请新建班次再操作",true);return}
+ if(!S.started&&!["new","startNew","save","import","closeModal","nav","sel","handover","audio","modeCard"].includes(action))return toast("请先接班",true);
+ switch(action){
+ case "nav":go(id);return;
+ case "sel":select(kind,id);return;
+ case "link":closeModal();openLink(kind,id);return;
+ case "pause":S.paused=!S.paused;renderTop();save(true);return;
+ case "speed":S.speed=+b.dataset.v;renderTop();return;
+ case "audio":ui.audio=!ui.audio;if(ui.audio){try{audioCtx??=new(window.AudioContext||window.webkitAudioContext)();audioCtx.resume();beep("blue")}catch{ui.audio=false}}renderTop();return;
+ case "save":save();return;
+ case "export":download("铁脉_班次_"+S.scenario+".json",JSON.stringify(S,null,2),"application/json");toast("完整班次已导出");return;
+ case "report":download("铁脉_考核复盘_"+S.scenario+".txt",reportText());toast("成绩单和完整日志已导出");return;
+ case "import":$("#importFile").click();return;
+ case "new":showNew();return;
+ case "handover":if(!S.started)showNew();else showModal("接班与未完事项核对",'<div class="reportbox">'+esc(reportText().split("【完整命令台账】")[0])+'</div>'+btn("返回","closeModal","","","primary"));return;
+ case "startNew":startNew();return;
+ case "closeModal":closeModal();return;
+ case "end":showEnd();return;
+ case "endConfirm":if(!$("#endCheck")?.checked)return toast("请先确认交班核对",true);endShift();return;
+ case "auto":S.auto=!S.auto;log("CTC概念自律申请 "+(S.auto?"开启":"关闭")+"；安全条件不变。","blue","系统");toast(S.auto?"自律申请已开启":"已切换为人工申请");break;
+ case "random":S.randomEnabled=!S.randomEnabled;toast("随机事件："+(S.randomEnabled?"开启":"关闭"));break;
+ case "depart":{let t=tr(id);if(tryDepart(t,true))toast(t.code+" 发车抽象进路已办理");break}
+ case "arriveRoute":{let t=tr(id);if(requestArrival(t,true))toast(t.code+" 到达资源已预约");break}
+ case "localRequest":requestLocal(tr(id),st(b.dataset.station));break;
+ case "handoffNew":showHandoff();return;
+ case "handoffChosen":{let t=tr($("#handoffTrain").value);closeModal();if(t){requestHandoff(t);select("handoff",t.id,"plan")}return}
+ case "handoffReport":if(tr(id))requestHandoff(tr(id));break;
+ case "handoffVerify":if(tr(id))verifyHandoff(tr(id));break;
+ case "newCmd":{closeModal();let d=CMD[type]??CMD.CLOSE_SEG;let target=id===""?(ui.select.kind===d.scope?ui.select.id:null):id;let opt={};if(b.dataset.value!==undefined)opt.value=b.dataset.value;makeDraft(type||"CLOSE_SEG",target,opt);return}
+ case "openCmd":openCommand(id);return;
+ case "issueCmd":issueCmd(cmd(id));return;
+ case "applyCmd":applyCmd(cmd(id));return;
+ case "closeCmd":closeCmd(cmd(id));return;
+ case "deleteDraft":deleteDraft(cmd(id));return;
+ case "eventStep":eventStep(ev(id));return;
+ case "inject":showInject();return;
+ case "injectConfirm":{let key=$("#eventType").value,target=$("#eventTarget").value;let evn=injectEvent(key,target===""?null:target);closeModal();if(evn){select("event",evn.id,"events");toast("事件已注入")}return}
+ case "confirmTask":confirmTask(S.tasks.find(a=>a.id===id));return;
+ case "workNew":showWork(id);return;
+ case "workCreate":{let g=+$("#workSeg").value,n=$("#workName").value.trim(),m=+$("#workStartMin").value,d=+$("#workDuration").value;if(!n||!Number.isFinite(m)||!Number.isFinite(d)||m<3||m>60||d<3||d>45)return toast("填写有效名称、起始和时长",true);
+  if(S.works.some(w=>w.seg===g&&w.state!=="销号"&&Math.max(S.time+m*60,w.start)<Math.min(S.time+(m+d)*60,w.plannedEnd)))return toast("同区段天窗重叠，先调整计划",true);
+  let w=createWork(g,S.time+m*60,d*60,n);closeModal();select("work",w.id,"work");return}
+ case "workPrep":prepareWork(work(id));break;
+ case "workStart":startWork(work(id));break;
+ case "workVerify":verifyWork(work(id));break;
+ case "workUnit":workUnit(work(id));break;
+ case "paxStation":passengerAction(kind,id);return;
+ case "paxTrain":passengerAction(kind,id);return;
+ case "paxSell":passengerAction("saleExtra",id,b.dataset.station);return;
+ case "hot":toggleHot(stock(id));break;
+ case "fleetService":fleetService(stock(id),kind);break;
+ case "openMsg":showMsg(id);return;
+ case "readAll":S.messages.forEach(m=>m.read=true);break;
+ case "replyMsg":{let m=S.messages.find(m=>m.id===id),reply=$("#replyText")?.value?.trim()||"收到，按演练流程保持安全并核对。";if(m){m.read=true;log("回复 "+m.from+"："+reply,"green","联络",m.link);closeModal();toast("口头协调回复已记录，未改变安全许可")}break}
+ default:return
+ }
+ renderAll(true)
+});
+document.addEventListener("input",e=>{
+ let el=e.target,c=cmd(ui.command);if(!c||c.status!=="草稿")return;
+ if(el.id==="cmdReason"||el.id==="cmdValue"){if(el.id==="cmdReason")c.reason=el.value;else c.value=el.value;if(c.checked){c.checked=false;let box=$("#cmdChecked");if(box)box.checked=false}}
+});
+document.addEventListener("change",e=>{
+ let el=e.target;if(el.id==="scenarioSelect"){$("#scenarioDescription").textContent=SCENARIOS[el.value].desc;$("#modeSelect").value=SCENARIOS[el.value].mode;return}
+ if(el.id==="eventType"){let d=EDEF[el.value],rows=eventTargets(d.scope).map(o=>[String(o.id),getTargetName(d.scope,o.id)]);$("#eventTarget").innerHTML='<option value="">按仿真状态自动选择</option>'+selectOptions(rows,"");return}
+ if(el.id==="trainFilter"){ui.filter=el.value;renderAll(true);return}
+ let c=cmd(ui.command);if(!c||c.status!=="草稿")return;
+ if(el.id==="cmdType"){changeDraftType(c,el.value);return}
+ if(el.id==="cmdTarget"){c.target=el.value;c.station=null;c.checked=false;renderAll(true);return}
+ if(el.id==="cmdStation"){c.station=el.value===""?null:Number(el.value);c.checked=false;renderAll(true);return}
+ if(el.id==="cmdDir")c.extraDir=Number(el.value);
+ if(el.id==="cmdValue")c.value=el.value;
+ if(el.id==="cmdChecked")c.checked=el.checked
+});
+$("#importFile").addEventListener("change",async e=>{let f=e.target.files[0];if(!f)return;
+ try{let d=JSON.parse(await f.text());
+  if(d.v!==VERSION||!LINES[d.line]||!SCENARIOS[d.scenario]||!MODE_NAMES[d.mode]||!Array.isArray(d.stations)||d.stations.length!==7||!Array.isArray(d.segments)||d.segments.length!==6||!Array.isArray(d.trains)||!Array.isArray(d.fleet)||!Array.isArray(d.log)||!Array.isArray(d.commands)||!Array.isArray(d.tasks)||!Array.isArray(d.events)||!d.stats||d.commands.some(c=>!CMD[c.type])||d.events.some(e=>!EDEF[e.key]))throw new Error("存档版本或结构不符");
+  let old=S;S=d;try{if(invariant().length)throw new Error("安全资源记录不一致");S.paused=true;S.trains.forEach(ensureOD);renderAll(true);save(true)}catch(err){S=old;throw err}
+  closeModal();toast("班次已导入并暂停")
+ }catch(err){toast("存档导入失败："+err.message,true)}e.target.value="";
+});
+document.addEventListener("keydown",e=>{if(e.code==="Space"&&!e.target.matches("input,textarea,select,button")&&!ui.modal&&S?.started&&!S.ended){e.preventDefault();S.paused=!S.paused;renderTop()}if(e.code==="Escape"&&ui.modal&&S?.started)closeModal()});
+document.addEventListener("pointerdown",e=>{
+ const dot=e.target.closest("[data-graph]");if(!dot||S.ended||!S.started)return;const svg=dot.closest("svg");e.preventDefault();
+ let rect=svg.getBoundingClientRect(),scale=1160/rect.width;ui.graph={tid:dot.dataset.graph,i:+dot.dataset.pindex,start:e.clientX,scale,min:+svg.dataset.min,max:+svg.dataset.max,x0:+svg.dataset.x0,x1:+svg.dataset.x1,base:+dot.getAttribute("cx"),svg};
+});
+document.addEventListener("pointermove",e=>{if(!ui.graph)return;const g=ui.graph,x=clamp(g.base+(e.clientX-g.start)*g.scale,g.x0,g.x1);const line=g.svg.querySelector("#dragGhost");if(line){line.setAttribute("x1",x);line.setAttribute("x2",x);line.setAttribute("visibility","visible")}});
+document.addEventListener("pointerup",e=>{
+ if(!ui.graph)return;const g=ui.graph;ui.graph=null;const diff=(e.clientX-g.start)*g.scale,minutes=Math.round(diff/(g.x1-g.x0)*(g.max-g.min)/60);
+ if(Math.abs(diff)<5||minutes===0){select("train",g.tid);return}
+ let t=tr(g.tid),p=t?.plan[g.i];if(!p||p.actualD!=null)return toast("实际发生的计划点不可以移动",true);
+ makeDraft("PLAN",t.id,{station:p.si,value:String(clamp(minutes,-15,90)),reason:"演练运行图拖动，调整 "+st(p.si).name+" 未来计划点 "+minutes+" 分钟；其余保护仍有效。"});
+});
+let accumulator=0,last=performance.now(),lastPaint=0,lastSave=0;
+setInterval(()=>{
+ const now=performance.now(),dt=Math.min(.35,(now-last)/1000);last=now;
+ if(S?.started&&!S.paused&&!S.ended){
+  accumulator+=dt*S.speed;while(accumulator>=1&&!S.ended){tick();accumulator-=1}
+  if(now-lastSave>12000){save(true);lastSave=now}
+ }
+ if(now-lastPaint>900&&!ui.graph){renderAll();lastPaint=now}
+},100);
+// ========================================================================
+// 《铁脉·山海调度》游戏表现层. 原有安全概念引擎完全保留.
+// 城市、山水、列车和封面全部是离线程序化 SVG；不加载任何外部素材.
+// ========================================================================
+SCENARIOS.sunrise={name:"序章 · 山海晨曦",mode:"tutorial",length:42,demand:1.05,events:[[4,"lateInfo"],[12,"keyPassenger"],[22,"rain"]],desc:"接手晨光中的虚构干线，让第一班列车平安发车，安置旅客，完成第一个防灾事件。"};
+const GP=[{x:105,y:420},{x:270,y:325},{x:438,y:366},{x:598,y:247},{x:760,y:294},{x:935,y:187},{x:1100,y:245}];
+const BEND=[-28,22,-35,33,-31,17];
+function railP(i,t,offset=0){let a=GP[i],b=GP[i+1],c={x:(a.x+b.x)/2,y:(a.y+b.y)/2+BEND[i]},u=1-t;let x=u*u*a.x+2*u*t*c.x+t*t*b.x,y=u*u*a.y+2*u*t*c.y+t*t*b.y,dx=2*u*(c.x-a.x)+2*t*(b.x-c.x),dy=2*u*(c.y-a.y)+2*t*(b.y-c.y),l=Math.hypot(dx,dy)||1;return {x:x-dy/l*offset,y:y+dx/l*offset,angle:Math.atan2(dy,dx)*180/Math.PI}}
+function railD(i,off=0){let a=GP[i],b=GP[i+1],c={x:(a.x+b.x)/2,y:(a.y+b.y)/2+BEND[i]};return `M${a.x} ${a.y+off} Q${c.x} ${c.y+off} ${b.x} ${b.y+off}`}
+function arng(seed=4){let x=seed>>>0;return()=>{x=(Math.imul(1664525,x)+1013904223)>>>0;return x/4294967296}}
+function treeArt(x,y,s=1,t=0){let c=t%3===0?"#537c5d":t%3===1?"#6f9a6f":"#8ca46c";return `<g transform="translate(${x} ${y}) scale(${s})"><ellipse cx="3" cy="7" rx="10" ry="5" fill="#385b4b" opacity=".18"/><path d="M-1 7V-6" stroke="#856a4e" stroke-width="2"/><path d="M0 -20L-8 -6L-4 -6L-12 4H12L4 -6H8Z" fill="${c}" stroke="#eff3c214" stroke-width=".8"/><path d="M0 -20V3H11L4 -6H8Z" fill="#376a59" opacity=".25"/></g>`}
+function isoBox(x,y,w,h,d,col,side="#658979",top="#d4d9a7"){return `<g><path d="M${x} ${y-h}l${w} -${d}v${h}l-${w} ${d}Z" fill="${col}"/><path d="M${x+w} ${y-h-d}l${d*1.1} ${d*.65}v${h}l-${d*1.1} -${d*.65}Z" fill="${side}"/><path d="M${x} ${y-h}l${w} -${d}l${d*1.1} ${d*.65}l-${w} ${d}Z" fill="${top}"/></g>`}
+function townArt(x,y,size,seed,flip=1){let rand=arng(seed),o="";for(let k=0;k<size;k++){let dx=(rand()-.5)*106,dy=(rand()-.5)*66;let xx=x+dx,yy=y+dy,ww=8+rand()*13,dd=4+rand()*5,hh=6+rand()*21;let palette=["#e6ddad","#e6c7a0","#a7c2a5","#d1e2bd","#dca889"],co=palette[Math.floor(rand()*palette.length)];o+=isoBox(round(xx,1),round(yy,1),round(ww,1),round(hh,1),round(dd,1),co,"#779b88","#e9e0b5");if(hh>15)o+=`<path d="M${xx+3} ${yy-hh+5}l${ww-6} -${dd*.65}m-${ww-6} 6l${ww-6} -${dd*.65}" stroke="#547e79" stroke-width="1.3" opacity=".65"/>`}
+ return o}
+function cityStationArt(i){let p=GP[i],x=p.x,y=p.y,s=(i===0||i===6||i===3)?1.08:.85,ox=x,oy=y-13;let o=`<g class="mapclick" data-action="sel" data-kind="station" data-id="${i}" transform="translate(${ox} ${oy}) scale(${s})"><ellipse cx="0" cy="18" rx="54" ry="13" fill="#335e51" opacity=".20"/><path d="M-38 9 L15 -7 L44 7 L-10 23Z" fill="#b2bda1" stroke="#e4ebc6" stroke-width="1"/><path d="M-33 3L14 -11L36 0L-12 15Z" fill="#f1e7ba"/><path d="M-33 3v9L-12 24v-9Z" fill="#aebda0"/><path d="M-12 15L36 0v10L-12 24Z" fill="#d0d9b5"/><path d="M-29 -10L15 -23L32 -14L-13 -1Z" fill="#f7edd0" stroke="#b0cba8" stroke-width="1"/><path d="M-29 -10v12L-13 12V-1Z" fill="#7ca3a1"/><path d="M-13 -1L32 -14v12L-13 12Z" fill="#529089"/><path d="M-18 0L-18 10M-6 -3v10M5 -6v10M17 -10v10M28 -13v10" stroke="#d5e3c0" stroke-width="1.5" opacity=".85"/><path d="M-35 -12L16 -28L39 -16L-12 0Z" fill="#e8dbaf" stroke="#fff3c9" stroke-width="1.1"/><path d="M-35 -12L-12 0L39 -16" fill="none" stroke="#c1ca99" stroke-width="3"/><path d="M-8 -36v18" stroke="#d5e2ba" stroke-width="2"/><circle cx="-8" cy="-36" r="3.5" fill="#eac66e"/><title>${esc(st(i).name)} · 虚构站场</title></g>`;return o}
+function worldArt(){
+ let rand=arng(6559),o=`<defs>
+ <linearGradient id="terrain" x1="0" y1="0" x2=".6" y2="1"><stop stop-color="#d7dfbc"/><stop offset=".47" stop-color="#aacc9f"/><stop offset="1" stop-color="#77aca0"/></linearGradient>
+ <linearGradient id="hillA" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e7e3b5"/><stop offset="1" stop-color="#7ba78e"/></linearGradient>
+ <linearGradient id="hillB" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#b8c7a1"/><stop offset="1" stop-color="#679485"/></linearGradient>
+ <linearGradient id="river" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#93c9ca"/><stop offset=".6" stop-color="#69aeb8"/><stop offset="1" stop-color="#8fc2b8"/></linearGradient>
+ <linearGradient id="landshadow" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#afd2a7"/><stop offset="1" stop-color="#5b9a91"/></linearGradient>
+ <radialGradient id="sunGlow"><stop stop-color="#fff0c0" stop-opacity=".65"/><stop offset="1" stop-color="#fff0c0" stop-opacity="0"/></radialGradient>
+ <pattern id="fieldPattern" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(28)"><rect width="12" height="12" fill="#b9ce9c"/><path d="M2 0V12M7 0V12" stroke="#8cb58c" stroke-width="1.5" opacity=".7"/></pattern>
+ <pattern id="waterPattern" width="70" height="25" patternUnits="userSpaceOnUse"><path d="M8 7 Q16 1 24 7T40 7M38 20q8 -6 16 0" fill="none" stroke="#d2e9da" stroke-width="1.1" opacity=".35"/></pattern>
+ <filter id="softShadow"><feDropShadow dx="0" dy="5" stdDeviation="3" flood-color="#31564f" flood-opacity=".24"/></filter>
+ </defs>
+ <rect width="1200" height="640" fill="url(#terrain)"/>
+ <path d="M0 0H1200V166Q1024 89 908 111T687 155Q549 88 410 127T161 156Q77 111 0 145Z" fill="#dce7c3"/>
+ <circle cx="1060" cy="70" r="138" fill="url(#sunGlow)"/><circle cx="1064" cy="66" r="38" fill="#fff1bb" opacity=".88"/>
+ <path d="M0 94L102 38L204 105L303 29L387 122L467 62L579 146L676 65L764 144L856 33L966 140L1048 78L1200 164V259H0Z" fill="#a1bd9b" opacity=".82"/>
+ <path d="M0 177L112 90L194 157L303 62L397 161L477 103L560 181L647 106L741 173L856 74L939 160L1038 116L1127 168L1200 121V245H0Z" fill="url(#hillA)"/>
+ <path d="M112 90L145 141L194 157L303 62L269 146L397 161L477 103L455 176L560 181L647 106L626 168L741 173L856 74L820 161L939 160L1038 116L1022 163L1127 168L1200 121V220H0Z" fill="#759f87" opacity=".53"/>
+ <path d="M0 195Q105 137 214 191T420 190Q526 174 642 206T890 189Q1025 158 1200 183L1200 263Q1040 243 906 253T636 264Q545 230 380 265T122 244L0 267Z" fill="#9ec1a4"/>
+ <path d="M0 262Q136 220 240 253T430 273Q542 242 633 285T875 272Q1039 244 1200 288V443Q1088 469 991 430T781 457Q672 432 568 470T369 445Q258 490 161 469T0 484Z" fill="#b4d1a8"/>
+ <path d="M0 495Q145 444 265 480Q378 521 505 488T749 505Q843 537 955 497T1200 510V640H0Z" fill="url(#landshadow)"/>
+ <path d="M0 563Q95 501 205 556T416 565Q557 524 671 566T853 569Q1040 518 1200 557V640H0Z" fill="#7fae9c"/>
+ <path d="M548 -15C615 73 488 126 540 216S678 322 620 397S564 488 638 540S790 599 748 650" fill="none" stroke="#dce3b6" stroke-width="70"/>
+ <path d="M548 -15C615 73 488 126 540 216S678 322 620 397S564 488 638 540S790 599 748 650" fill="none" stroke="url(#river)" stroke-width="62"/>
+ <path d="M548 -15C615 73 488 126 540 216S678 322 620 397S564 488 638 540S790 599 748 650" fill="none" stroke="#d1e5d0" stroke-width="2" opacity=".63"/>
+ <path d="M1006 402C1055 362 1137 376 1201 414V536Q1091 552 1010 513Q965 482 1006 402Z" fill="#91c8c3" stroke="#d2dfb5" stroke-width="4"/>
+ <path d="M1006 402C1055 362 1137 376 1201 414V536Q1091 552 1010 513Q965 482 1006 402Z" fill="url(#waterPattern)"/>
+ <g opacity=".40" fill="none" stroke="#e6e5b7" stroke-width="1.8"><path d="M25 299Q155 264 241 293T404 304"/><path d="M11 312Q155 283 233 312T416 325"/><path d="M737 77Q873 126 1002 119"/><path d="M715 96Q846 143 1019 132"/><path d="M89 523Q209 491 364 520"/><path d="M809 432Q898 408 970 442"/><path d="M795 448Q922 423 977 458"/></g>
+ `;
+ // Agricultural terraces and meadows in distinctive geometric shapes.
+ for(let i=0;i<24;i++){let x=rand()*1200,y=270+rand()*310;if(Math.abs(x-600)<90||x>965&&y>400&&y<540)continue;let near=GP.some(p=>Math.hypot(x-p.x,y-p.y)<65);if(near)continue;let w=28+rand()*78,h=14+rand()*38,co=i%3===0?"#dbce92":i%3===1?"url(#fieldPattern)":"#a5c397";o+=`<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(-12)"><rect width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="5" fill="${co}" opacity=".69"/><path d="M8 4V${(h-4).toFixed(1)}M18 4V${(h-4).toFixed(1)}" stroke="#e1e2b0" stroke-width="1.5" opacity=".5"/></g>`}
+ // winding local roads; not part of dispatch resources
+ o+='<g fill="none" stroke="#f0e1b5" stroke-width="7" opacity=".58"><path d="M22 370Q93 300 177 249T332 224Q414 246 462 305"/><path d="M674 450Q770 384 858 417T1058 352"/><path d="M883 117Q974 120 1034 165L1164 179"/><path d="M130 564Q223 490 323 508L415 552"/></g>';
+ // little hills in foreground, clustered pines and cypresses, generated locally.
+ for(let i=0;i<180;i++){let x=rand()*1200,y=90+rand()*530;if(Math.abs(x-600)<65&&y>150||x>1000&&y>395&&y<545)continue;let near=GP.some(p=>Math.hypot(x-p.x,y-p.y)<43);if(near)continue;let closeRail=false;for(let k=0;k<6;k++){let a=GP[k],b=GP[k+1];let rr=(x-a.x)/(b.x-a.x);if(rr>=0&&rr<=1){let p=railP(k,rr);if(Math.abs(p.y-y)<19)closeRail=true}}if(closeRail)continue;let s=.37+rand()*.7;y=Math.round(y);o+=treeArt(Math.round(x),y,s.toFixed(2),i)}
+ // buildings lie in small neighborhood clusters outside the track corridor.
+ for(let i=0;i<GP.length;i++){let p=GP[i],dy=(i%2===0?-67:72);o+=townArt(p.x+(i%2?3:-8),p.y+dy,i===0||i===6?20:i===3?16:9,121+i*33)}
+ // Tiny vessels on the lake and river; design detail only.
+ o+=`<g><path d="M1064 451l15 -3l8 5l-18 3Z" fill="#f7dec0"/><path d="M1076 448v-16l8 13Z" fill="#e8b66d"/><path d="M1120 505l13 -4l9 5l-17 3Z" fill="#f1e6c0"/><path d="M1131 501v-14l8 10Z" fill="#94b8a7"/></g>`;
+ // track viaduct casting shadows, embankment, sleepers. Geometry shares the engine schematic's same 6 segments.
+ for(let i=0;i<6;i++){let path=railD(i);o+=`<g class="world-route" data-action="sel" data-kind="seg" data-id="${i}"><path d="${path}" transform="translate(0 6)" stroke="#456c62" stroke-width="25" fill="none" opacity=".25"/><path d="${path}" stroke="#779784" stroke-width="22" stroke-linecap="round" fill="none"/><path d="${path}" stroke="#d2cba1" stroke-width="17" stroke-linecap="round" fill="none"/><path d="${path}" stroke="#8b9276" stroke-width="13" stroke-dasharray="2 6" fill="none"/><path d="${railD(i,-4)}" stroke="#526e68" stroke-width="2" fill="none"/><path d="${railD(i,4)}" stroke="#526e68" stroke-width="2" fill="none"/><path d="${railD(i,-4)}" stroke="#f2edcc" stroke-width=".75" fill="none"/><path d="${railD(i,4)}" stroke="#f2edcc" stroke-width=".75" fill="none"/></g>`}
+ for(let i=0;i<7;i++)o+=cityStationArt(i);
+ // sky haze and moving clouds above top panorama. Decorative, never covers clickable track.
+ o+='<g class="map-cloud" fill="#f3eed5" opacity=".42" pointer-events="none"><ellipse cx="125" cy="47" rx="52" ry="12"/><ellipse cx="169" cy="52" rx="46" ry="10"/><ellipse cx="691" cy="66" rx="67" ry="13"/><ellipse cx="741" cy="70" rx="36" ry="9"/></g>';
+ // small navigation compass and print details.
+ o+='<g transform="translate(1152 52)" opacity=".75"><circle r="22" fill="#ebebc1" stroke="#567f73" stroke-width="1"/><path d="M0 -16l5 16l-5 -5l-5 5Z" fill="#6c9180"/><path d="M0 16l5 -16l-5 5l-5 -5Z" fill="#c8a569"/><text y="-24" text-anchor="middle" font-size="9" font-weight="700" fill="#436e63">N</text></g>';
+ return o
+}
+function trainWorldPos(t,forecast=0){if(t.state==="run"){let g=sg(t.segment),p=clamp((t.block+t.pos/(g.length/g.count))/g.count+t.speed*forecast/1000/g.length,0,1),f=t.dir===1?p:1-p;let p2=railP(g.id,f,t.dir===1?4:-4);p2.angle+=(t.dir===-1?180:0);return p2}if(t.state==="dwell"){let p=GP[t.plan[t.curr].si],o=(Number(t.track)||3);return {x:p.x+(o%3-1)*10,y:p.y+7+(o-3)*5,angle:0}}return null}
+function trainSprite(t,pos,sel){
+ // side-livery miniature train with rounded high-speed nose, windows and direction chevron.
+ let cc=t.model.startsWith("CR200")?"#79a980":t.model.startsWith("CR300")?"#77aaca":"#ecf0de",c=t.faults.length||t.manualHold?"#ea9288":delayClass(trainDelay(t))?"#f5d08a":"#e8f0c7";
+ let npos=trainWorldPos(t,S.speed*.85),xi=pos.x.toFixed(2),yi=pos.y.toFixed(2),angle=pos.angle.toFixed(1),toX=npos.x.toFixed(2),toY=npos.y.toFixed(2);
+ let dwell=t.state==="dwell",labelY=dwell?-26:-22;
+ return `<g class="mapclick" data-action="sel" data-kind="train" data-id="${t.id}" transform="translate(${xi} ${yi})"><title>${t.code} · ${t.model} · ${Math.round(t.speed*3.6)} km/h · ${t.passengers}/${t.cap}人</title>${!S.paused&&!dwell?`<animateTransform attributeName="transform" type="translate" from="${xi} ${yi}" to="${toX} ${toY}" dur=".85s" fill="freeze"/>`:""}
+ <g transform="rotate(${angle})"><ellipse cx="0" cy="2" rx="27" ry="6.8" fill="#284f4d" opacity=".28"/>${sel?'<ellipse rx="31" ry="11" fill="none" stroke="#ffffbf" stroke-width="2.5" class="map-pulse"/>':""}<path d="M-25 -6h40q7 0 12 6q-5 6 -12 6h-40q-4 0 -4 -6t4 -6Z" fill="${cc}" stroke="#42645c" stroke-width="1.15"/><path d="M-23 -2H16l7 2l-7 2h-39Z" fill="#5f8e8a" opacity=".9"/><path d="M-20 0h4m4 0h4m4 0h4m4 0h4m4 0h4" stroke="#cfe1c4" stroke-width="1.1"/><path d="M17 -4q5 2 7 4q-2 2 -7 4" fill="#476b6b"/><path d="M-28 0h-5" stroke="#fee0a5" stroke-width="1.3"/><circle cx="27" cy="0" r="2" fill="#fff6c2"/></g>
+ <g transform="translate(0 ${labelY})"><rect x="-27" y="-10" width="54" height="17" rx="8" fill="${sel?"#fff1b6":"#244a47"}" stroke="${c}" stroke-width="1"/><text y="2" text-anchor="middle" font-family="monospace" font-size="10.5" font-weight="800" fill="${sel?"#25483e":"#f4ebca"}">${t.code}</text><path d="M-3 7l3 4l3 -4" fill="${sel?"#fff1b6":"#244a47"}"/></g></g>`
+}
+function railStatusArt(){let o="";for(let g of S.segments){let held=segmentHeld(g),lim=segLimit(g)<g.baseV,entry=Object.keys(g.entryLocks||{}).length,co=held?"#dc8f79":lim||entry?"#eabe6d":"#75a88a";if(held||lim||entry)o+=`<path class="map-pulse" d="${railD(g.id)}" stroke="${co}" opacity=".74" stroke-width="25" stroke-linecap="round" fill="none" pointer-events="none"/>`;
+ let p=railP(g.id,.5),count=Object.values(g.blocks).flat().filter(b=>b.occ).length;
+ if(g.boundary)o+=`<g pointer-events="none"><circle cx="${p.x}" cy="${p.y-25}" r="12" fill="#c6b3d2" stroke="#f4e7cf" stroke-width="1.5"/><text x="${p.x}" y="${p.y-21}" font-size="11" text-anchor="middle" fill="#4d5a60" font-weight="900">界</text></g>`;
+ if(held||lim||entry)o+=`<g class="mapclick" data-action="sel" data-kind="seg" data-id="${g.id}"><rect x="${p.x-26}" y="${p.y+19}" width="52" height="16" rx="8" fill="${co}" stroke="#bfa880"/><text x="${p.x}" y="${p.y+30}" font-size="9" fill="#364b3c" text-anchor="middle" font-weight="900">${held?"保护":entry?"天窗":"限速*"}</text></g>`;
+ }return o}
+function stationLabels(){let o="";S.stations.forEach(s=>{let p=GP[s.id],n=waitingStation(s.id),held=stationHeld(s),selected=ui.select.kind==="station"&&Number(ui.select.id)===s.id,y=p.y+32+(s.id%2?4:0),co=held?"#a65d55":selected?"#fff0b4":"#2e574f",txt=selected?"#284b40":"#fff0c8",occ=s.tracks.filter(x=>x.occ).length;
+ let ratio=clamp(n/s.crowdLimit,0,1),crowd=n>s.crowdLimit?"#f4b58d":"#b7d9a2";
+ o+=`<g data-action="sel" data-kind="station" data-id="${s.id}" class="mapclick"><rect x="${p.x-46}" y="${y}" width="92" height="30" rx="8" fill="${co}" stroke="${selected?"#fffce6":"#abc7a1"}" stroke-width="${selected?2:1}"/><text x="${p.x}" y="${y+12}" font-size="11.5" font-weight="800" fill="${txt}" text-anchor="middle">${esc(s.name)}</text><text x="${p.x}" y="${y+23}" text-anchor="middle" font-size="8.7" fill="${selected?"#577958":"#c9dec0"}">${n}人 · ${occ}/${s.tracks.length}道</text><rect x="${p.x-37}" y="${y+28}" width="74" height="2.5" rx="1.25" fill="#406858"/><rect x="${p.x-37}" y="${y+28}" width="${74*ratio}" height="2.5" rx="1.25" fill="${crowd}"/><title>${s.name} 候车${n}人、${occ}股道占用；点击查看</title></g>`
+ });return o}
+function eventMapLayer(){let o="",seen={};for(let e of S.events.filter(e=>!e.closed)){let p=null;if(e.scope==="station")p=GP[+e.target];else if(e.scope==="seg")p=railP(+e.target,.5);else if(e.scope==="work"){let w=work(e.target);p=w?railP(w.seg,.5):null}else if(e.scope==="train"){let t=tr(e.target);p=t?trainWorldPos(t)||GP[t.origin]:null}if(!p)continue;
+ let k=Math.round(p.x/60),n=seen[k]||0;seen[k]=n+1;let x=p.x+17+n*18,y=p.y-56-n*9,hot=EDEF[e.key].risk==="紧急",co=hot?"#e69a81":"#f4cf79";
+ o+=`<g class="mapclick weather-note" data-action="link" data-kind="event" data-id="${e.id}"><circle cx="${x}" cy="${y}" r="15" fill="${co}" opacity=".21"/><circle cx="${x}" cy="${y}" r="10" fill="${co}" stroke="#fff2c5" stroke-width="1.3"/><text x="${x}" y="${y+3.8}" text-anchor="middle" fill="#3e4b3c" font-size="13" font-weight="900">!</text><title>${esc(e.title)} · ${e.status}</title></g>`
+ }return o}
+function liveTrains(){return S.trains.filter(activeTrain).map(t=>{let p=trainWorldPos(t);return p?trainSprite(t,p,ui.select.kind==="train"&&ui.select.id===t.id):""}).join("")}
+function worldMap(){return `<div class="world-shell"><div class="world-label"><b>◈ 山海线</b><span>${esc(lineConfig().name.split(" · ")[0])} / 虚构世界</span></div><svg id="gameWorld" viewBox="0 0 1200 640" role="img" aria-label="程序化山水铁路线游戏地图">${worldArt()}<g id="gameRailStatus">${railStatusArt()}</g><g id="gameStationLabels">${stationLabels()}</g><g id="gameTrainLayer">${liveTrains()}</g><g id="gameEventLayer">${eventMapLayer()}</g></svg><div class="map-legend"><div class="lg"><span><i style="background:#cfe8a2"></i>列车平稳</span><span><i style="background:#f2cb80"></i>晚点／约束</span><span><i style="background:#e69a81"></i>事件保护</span><span><i style="background:#c5b6e2"></i>虚构局界</span></div><div class="map-tip">点列车、车站、感叹号开始操作</div></div></div>`}
+function coverArt(){
+ let rand=arng(912),cities="",trees="";
+ for(let i=0;i<32;i++){let x=510+i*18,y=186+rand()*24,h=20+rand()*85,w=9+rand()*12;cities+=isoBox(x,y,w,h,6,["#aebd9c","#bdceab","#d9d6b0","#d5ba9e"][i%4],"#759f92","#e8dfb7")}
+ for(let i=0;i<33;i++)trees+=treeArt(20+i*27,370+(rand()-.5)*35,.8+rand()*.55,i);
+ return `<svg viewBox="0 0 1200 570" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="cpSky" x1="0" y1="0" x2=".75" y2="1"><stop stop-color="#234b50"/><stop offset=".45" stop-color="#6aa59a"/><stop offset="1" stop-color="#f0dba2"/></linearGradient><linearGradient id="cpHill" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#abc4a1"/><stop offset="1" stop-color="#498a7b"/></linearGradient><linearGradient id="cpTrain" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#ffffe7"/><stop offset=".58" stop-color="#d5e1ce"/><stop offset="1" stop-color="#9cbab2"/></linearGradient><radialGradient id="cpGlow"><stop stop-color="#fff0b1" stop-opacity=".75"/><stop offset="1" stop-color="#fff0b1" stop-opacity="0"/></radialGradient></defs>
+ <rect width="1200" height="570" fill="url(#cpSky)"/>
+ <circle cx="937" cy="150" r="166" fill="url(#cpGlow)"/><circle cx="937" cy="150" r="95" fill="#f6dfa0" opacity=".92"/><path d="M0 231L127 122L240 215L386 102L538 204L650 137L822 233L961 130L1103 229L1200 142V360H0Z" fill="#8bb099"/><path d="M0 272L152 167L254 238L385 151L554 269L665 198L817 276L958 184L1068 258L1200 192V360H0Z" fill="url(#cpHill)"/><path d="M0 274Q124 215 305 265T592 290Q733 236 918 274T1200 268V385H0Z" fill="#6da18c"/>
+ <path d="M0 328Q150 278 251 314T549 337Q695 270 835 315T1200 329V433H0Z" fill="#518b7d"/>${cities}
+ <path d="M0 420Q190 347 358 407T685 434Q862 385 1200 430V570H0Z" fill="#638f85"/><path d="M0 475Q238 396 413 476Q540 531 704 479T1200 453V570H0Z" fill="#83ad98"/>
+ <path d="M520 466Q746 377 1040 446T1200 472V570H502Z" fill="#76aaa9"/><path d="M580 489q90-19 181 0m110-4q100-17 185 0m-170 31q90-13 169 1" fill="none" stroke="#e3dcaa" stroke-width="3" opacity=".4"/>
+ ${trees}
+ <g transform="translate(-40 391) rotate(-11)">
+ <path d="M0 55H1450" stroke="#426d65" stroke-width="23"/><path d="M0 40H1450" stroke="#b9c7ad" stroke-width="24"/>
+ ${Array.from({length:12},(_,i)=>`<path d="M${i*124+20} 62h38v122h-38z" fill="#7b9e8a"/><path d="M${i*124+20} 62l38 -2v26h-38Z" fill="#577f73"/>`).join("")}
+ <path d="M0 34H1450" stroke="#f1dfae" stroke-width="5"/><path d="M0 44H1450" stroke="#8e9d88" stroke-width="2"/>
+ <path d="M173 17H796Q837 17 863 0Q884 -17 891 -31Q872 -48 845 -56Q823 -62 786 -62H173Q144 -62 123 -49L78 -23Q65 -10 82 6Q100 17 173 17Z" fill="#365d5a" opacity=".35" transform="translate(5 14)"/>
+ <path d="M164 19H779Q815 19 844 6L892 -25Q886 -46 843 -56Q823 -62 786 -62H160Q133 -62 110 -48L74 -27Q59 -17 66 -5Q76 19 164 19Z" fill="url(#cpTrain)" stroke="#f3efd4" stroke-width="1.5"/>
+ <path d="M82 -7Q116 5 175 5H795Q825 5 859 -12L875 -26L877 -19Q850 8 818 13H172Q105 14 82 -7Z" fill="#ca7e58"/><path d="M110 -37L156 -53H787Q835 -52 859 -39L875 -25L840 -24L816 -35H157L110 -15Z" fill="#41665f"/><path d="M164 -34L812 -34" stroke="#b4cdc1" stroke-width="2" opacity=".8"/>
+ ${Array.from({length:15},(_,i)=>`<rect x="${182+i*40}" y="-47" width="28" height="12" rx="4" fill="#60918c"/><path d="M${182+i*40} -32v30" stroke="#9ab2a6" stroke-width="1" opacity=".5"/>`).join("")}
+ <path d="M855 -37q24 4 31 13l-23 11l-19 -8Z" fill="#365b59"/><path d="M878 -12l5 -3" stroke="#fff0b3" stroke-width="4" stroke-linecap="round"/>
+ </g><rect width="1200" height="570" fill="none" stroke="#f1e9c255" stroke-width="4"/>
+ </svg>`
+}
+function gameGoals(){
+ let a=S.stats,active=S.events.filter(e=>!e.closed).length,short=S.scenario==="sunrise"||S.mode==="tutorial";
+ let goals=[
+  {id:"first",name:"晨曦首发",sub:"让列车从始发站安全出发",target:short?2:8,now:a.departures},
+  {id:"arrival",name:"山海相逢",sub:"将旅客平安送达沿线站点",target:short?5:20,now:a.arrivals},
+  {id:"pax",name:"温暖的旅程",sub:"完成旅客乘降与服务",target:short?350:1200,now:a.boarded},
+  {id:"cmd",name:"调度的掌舵者",sub:"等待回执并审核一份调度令",target:short?1:3,now:a.commandApplied},
+  {id:"boundary",name:"跨过山海",sub:"完成虚构局界交接核对",target:short?1:3,now:a.handoff},
+  {id:"safe",name:"守护者",sub:"让一个应急事项完成闭环",target:short?1:Math.min(3,Math.max(1,S.script.length)),now:a.completedEvents}
+ ];
+ if(S.scenario==="normal"||S.mode==="sandbox"&&!S.randomEnabled){goals=goals.slice(0,5)}
+ if(S.scenario==="work"||S.scenario==="testwork")goals.push({id:"work",name:"准时打开",sub:"施工复核及恢复审核",target:1,now:a.workDone});
+ return goals.map(g=>({...g,done:g.now>=g.target,p:clamp(g.now/g.target,0,1)}))
+}
+function xp(){let a=S.stats;return Math.max(0,Math.round(a.departures*5+a.arrivals*9+a.boarded/30+a.commandApplied*12+a.completedEvents*35+a.handoff*15+a.workDone*25+a.assists*5-a.redline*80))}
+function rank(){let n=xp();return n>=900?"山海指挥官":n>=420?"值班调度官":n>=140?"熟练调度员":"轨道见习生"}
+function chapterName(){return S.scenario==="sunrise"?"序章 · 晨曦之约":S.mode==="disaster"?"挑战关 · 风暴列车":S.mode==="exam"?"挑战关 · "+SCENARIOS[S.scenario].name.split("｜").at(-1):S.mode==="sandbox"?"自由世界 · 山海线":"序章 · 首发列车"}
+function gameHudContent(){
+ let v=statsNow(),a=S.stats;return `<div class="game-stat"><span class="symbol">✦</span><div><div class="value">${xp()}</div><div class="caption">调度经验 XP · ${rank()}</div></div></div><div class="game-stat"><span class="symbol">↗</span><div><div class="value">${v.active}</div><div class="caption">行进中的列车</div></div></div><div class="game-stat"><span class="symbol">◎</span><div><div class="value">${a.boarded}</div><div class="caption">已服务旅客</div></div></div><div class="game-stat ${v.live?"alert":""}"><span class="symbol">⚑</span><div><div class="value">${v.live}</div><div class="caption">待处理事件 · ${v.pt}%正点</div></div></div>`
+}
+function gameTrainCards(){
+ let a=S.trains.filter(t=>activeTrain(t)).sort((a,b)=>(Number(b.id===ui.select.id)-Number(a.id===ui.select.id))||b.state.localeCompare(a.state)||trainDelay(b)-trainDelay(a));
+ if(!a.length)a=S.trains.filter(t=>t.state==="planned").sort((a,b)=>a.plan[0].dep-b.plan[0].dep).slice(0,4);
+ return a.slice(0,6).map(t=>`<div class="train-card ${ui.select.kind==="train"&&ui.select.id===t.id?"chosen":""}" data-action="sel" data-kind="train" data-id="${t.id}" tabindex="0"><div class="train-top"><span class="train-code">${t.code}</span>${chip(t.state==="run"?"运行中":t.state==="dwell"?"停靠":"计划",t.state==="run"?"good":"warn")}</div><div class="route-info">${st(t.plan[t.curr].si).name} ${t.curr<t.plan.length-1?"→ "+st(t.plan[t.curr+1].si).name:"· 终到"} · ${t.model}</div><div class="train-speed"><span>${t.passengers}/${t.cap} 人</span><span>${Math.round(t.speed*3.6)} km/h</span></div>${bar(t.passengers/t.cap*100)}${delayClass(trainDelay(t))?'<div style="margin-top:4px">'+badge("晚点 "+dur(trainDelay(t)),"gold")+'</div>':""}</div>`).join("")||empty("等待首班列车。时钟开启后列车会自动入站。")
+}
+function gameNews(){
+ let recent=S.log.filter(l=>["车务","事件","命令","客运","局界","施工","训练红线"].includes(l.kind)).slice(-4).reverse();
+ if(!recent.length)return '<div class="game-news"><div class="news-icon">☀</div><div><b>晨光中的山海线</b><br>第一班列车正在准备，打开时钟等待进站。<br><time>06:50</time></div></div>';
+ return recent.map(l=>`<div class="game-news"><div class="news-icon">${l.kind==="车务"?"🚄":l.level==="red"?"!":l.kind==="事件"?"⚑":"✦"}</div><div><b>${esc(l.kind)}</b> · ${esc(l.text)}<br><time>${timefmt(l.t,true)}</time></div></div>`).join("")
+}
+function gamePage(){
+ let duration=S.end-S.start,passed=clamp((S.time-S.start)/duration,0,1);
+ return `<div class="game-headline"><div><div class="eyebrow">RAILPULSE / CHAPTER ${S.mode==="tutorial"?"01":"02"} / YOUR JOURNEY</div><h2>今天，列车驶向远方。</h2><div class="meta">${chapterName()} · ${esc(lineConfig().name)} · 一条虚构的山海旅程</div></div><div class="chapter" id="gameChapter">${Math.round(passed*100)}% 班次进度</div></div><div class="game-hud" id="gameHud">${gameHudContent()}</div>${worldMap()}
+ <div class="game-bottom">${card("我的列车",body(`<div class="game-train-list" id="gameTrainsList">${gameTrainCards()}</div>`),btn("全部列车","nav","ctc","","small"))}${card("铁路日记",body(`<div id="gameNews">${gameNews()}</div>`),btn("查看记录","nav","roles","","small"))}</div>
+ <div class="inline-note">🌄 山海线是一幅原创 SVG 微缩世界，路线和运行数据来自同一个虚构调度引擎。点击站、列车与告警，完成任务；可以随时进入完整调度室查看闭塞资源、运行图、命令及审计。</div>`
+}
+function gameEventCard(e){
+ let d=EDEF[e.key],a=e.task?S.tasks.find(x=>x.id===e.task):null,c=e.command?cmd(e.command):null,hot=d.risk==="紧急",n=eventSteps(e)[Math.min(e.stage,5)][0];
+ return `<div class="game-event ${hot?"hot":""}"><h4>${hot?"⚠":"◆"} ${esc(e.title)} ${badge(d.risk,hot?"red":"gold")}</h4><p>${esc(getTargetName(e.scope,e.target))} · ${esc(e.status)} · ${e.stage}/6</p><div class="mission-progress"><b style="width:${e.stage/6*100}%"></b></div><div class="btnrow">${a?a.status==="待确认"?btn("接收回执","confirmTask",a.id,"","small primary"):chip("等候现场回执","warn"):c&&c.status!=="已执行"?btn("审核命令","openCmd",c.id,"","small primary"):btn("进入现场 · "+n,"gameEvent",e.id,"","small primary")}</div></div>`
+}
+function contextualCard(){
+ let k=ui.select.kind,id=ui.select.id,c="";
+ if(k==="train"){let t=tr(id);if(!t)return "";
+  let s=st(t.plan[t.curr].si),next=t.plan[t.curr+1],loc=t.state==="run"&&next?st(next.si):s;
+  let g=t.state==="run"?sg(t.segment):t.curr<t.plan.length-1?sg(segOf(t)):null,h=g?.boundary?handoffFor(t):null;
+  const allowArrival=t.state==="run"&&t.block===g.count-1;
+  let act= t.state==="dwell"&&g?.boundary&&h.status!=="已核对"?(h.status==="待核对"?btn("核对局界","handoffVerify",t.id,"","primary"):btn("发交接预报","handoffReport",t.id,"","primary")):loc.mode==="local"&&!loc.localPermit[t.id]?btn("联系车站","localRequest",t.id,'data-station="'+loc.id+'"',"primary"):t.state==="dwell"&&S.time>=t.ready?btn("申请安全发车","depart",id,"","primary"):allowArrival?btn("申请安全接车","arriveRoute",id,"","primary"):t.state==="planned"?btn("查看计划","nav","plan","","primary"):btn("查看完整状态","nav","ctc","","primary");
+  c=`<div class="game-action-card"><div class="actor-sub">已选择列车</div><div class="action-title mono">${t.code} ${chip(routeStatus(t),t.state==="run"?"good":"warn")}</div><p>${t.model} · ${roleName(t)}<br>${s.name} ${next?"→ "+st(next.si).name:"终到"}<br>${t.passengers}人 / ${t.cap}座 · ${Math.round(t.speed*3.6)} km/h</p>${bar(t.passengers/t.cap*100)}${t.blockedReason?`<p style="color:#ffd7a3">等待：${esc(t.blockedReason)}</p>`:""}<div class="btnrow">${act}${btn("通知旅客","newCmd",t.id,'data-type="NOTICE"',"small")}${btn("待避/调整","newCmd",t.id,'data-type="HOLD"',"small")}</div></div>`
+ }else if(k==="station"){let s=st(id);if(s)c=`<div class="game-action-card"><div class="actor-sub">已选择站点</div><div class="action-title">${s.name}</div><p>${s.kind} · ${s.bureau}<br>候车 ${waitingStation(s.id)} 人 · ${s.tracks.filter(x=>x.occ).length}/${s.tracks.length}道使用中</p>${bar(waitingStation(s.id)/s.crowdLimit*100)}<div class="btnrow">${btn("引导旅客","paxStation",s.id,'data-kind="guide"',"primary small")}${btn("重点帮扶","paxStation",s.id,'data-kind="assist"',"small")}${btn("查看站场","nav","ctc","","small")}</div></div>`
+ }else if(k==="seg"){let g=sg(id);if(g)c=`<div class="game-action-card"><div class="actor-sub">已选择区间</div><div class="action-title" style="font-size:15px">${segName(g.id)}</div><p>${g.length}公里 · ${segmentHeld(g)?"保护状态":"模型可申请"} · 模拟限值${segLimit(g)}km/h</p><div class="btnrow">${btn("检视闭塞","nav","ctc","","primary small")}${btn("区段保护","newCmd",g.id,'data-type="CLOSE_SEG"',"small")}</div></div>`
+ }else if(k==="event"){let e=ev(id);if(e)c=gameEventCard(e)}
+ return c
+}
+function gameRight(){
+ const goals=gameGoals(),done=goals.filter(g=>g.done).length,avg=goals.reduce((s,g)=>s+g.p,0)/goals.length,active=S.events.filter(e=>!e.closed),pending=S.commands.filter(c=>c.status==="待审核"),tasks=S.tasks.filter(a=>a.status==="待确认");
+ return card("旅程目标",body(`<div class="mission-card"><div class="mission-eyebrow">MISSION · ${rank()}</div><div class="mission-title">${chapterName()}</div><div class="mission-sub">每一班平安到达的列车，都是你完成的一段旅程。</div><div class="mission-progress"><b style="width:${avg*100}%"></b></div><div class="mission-sub">${done}/${goals.length} 目标完成</div>${done===goals.length?`<div style="margin-top:10px;color:#fff0b0;font-weight:900">✦ 山海守护者 · 旅程目标全部达成！</div>${btn("领取成绩／交班","end","","","small launch-button")}`:""}</div>${goals.map(g=>`<div class="quest ${g.done?"done":""}"><span class="quest-icon">${g.done?"✓":"◇"}</span><div><b>${g.name}</b><small>${g.sub}</small></div><span class="counter">${Math.min(g.now,g.target)}/${g.target}</span></div>`).join("")}`),badge("关卡目标","green"))+
+ card("调度伙伴",body(`<div class="game-actor"><div class="avatar">◕</div><div><div class="actor-title">林站长 · 你的值班伙伴</div><div class="actor-sub">${S.failed?"训练中止。查看复盘，重新开启旅程。":S.ended?"辛苦了，去看看今天的旅程成绩吧。":active.length?"我们收到现场汇报。先确保安全，再一起处理。":S.stats.departures===0?"第一班列车正等着你，点站台或列车查看任务。":"列车正在穿过山海，关注前方运行和旅客需求。"}</div></div></div>${contextualCard()}<div class="btnrow">${btn("完整调度室","nav","ctc","","small ghost")}${btn("运行图","nav","plan","","small ghost")}${btn("事件总览","nav","events","","small ghost")}</div>`))+
+ card("现场消息与挑战",body(`${pending.length?pending.slice(0,2).map(c=>`<div class="game-event"><h4>✉ 岗位回执齐全</h4><p>${c.id} · ${CMD[c.type].label}</p>${btn("审核生效","openCmd",c.id,"","small primary")}</div>`).join(""):""}${tasks.length?tasks.slice(0,2).map(a=>`<div class="game-event"><h4>✓ 现场回执已到</h4><p>${esc(a.desc)}</p>${btn("确认回执","confirmTask",a.id,"","small primary")}</div>`).join(""):""}${active.length?active.slice(0,3).map(gameEventCard).join(""):'<div class="game-actor"><div class="avatar">☀</div><div><div class="actor-title">平静的晨光</div><div class="actor-sub">当前没有应急事件。保持关注时刻和旅客。</div></div></div>'}`),btn("全部事件","nav","events","","small"))
+}
+function gameEventModal(id){let e=ev(id);if(!e)return;let d=EDEF[e.key];
+ showModal("现场挑战 · "+esc(e.title),`<div class="game-actor"><div class="avatar">${d.risk==="紧急"?"⚠":"☎"}</div><div><div class="actor-title">${esc(d.roles[0])} · 现场来电</div><div class="actor-sub">${getTargetName(e.scope,e.target)} · ${timefmt(e.opened,true)}</div></div></div><p style="line-height:1.7;color:#e6e5ca">${esc(d.note)}</p><div class="mission-card"><div class="mission-eyebrow">挑战进度 · ${e.stage}/6</div><div class="mission-title">${eventSteps(e)[Math.min(e.stage,5)][0]}</div><div class="mission-sub">${eventSteps(e)[Math.min(e.stage,5)][1]}</div><div class="steps">${eventSteps(e).map(([n],i)=>`<span class="step ${i<e.stage?"done":i===e.stage?"now":""}">${n}</span>`).join("")}</div></div><div class="btnrow">${btn("处理下一步","gameStep",e.id,"","primary launch-button")}${btn("稍后处理","closeModal","","","ghost")}</div><p class="sub">这是真实业务原则的概念化挑战，仍需要岗位回执，不可一键跳过保护。</p>`)
+}
+function gameTitleScreen(){
+ if(S&&!S.ended&&S.started){S.paused=true;save(true)}
+ let cards=[["tutorial","☀","故事教学","从第一班列车开始"],["sandbox","⌘","自由世界","自由设计你的日计划"],["exam","♜","调度挑战","多种限时任务"],["disaster","⚡","风暴模式","复合事件并发"]];
+ showModal("选择旅程",`<div class="cover-art">${coverArt()}<div class="cover-title"><div class="cover-kicker">RAILPULSE / A RAILWAY JOURNEY</div><h1>铁脉</h1><p>山海调度 · 把每一程平安送达</p><span class="cover-chip">独立离线 · 经营 / 调度模拟</span></div></div>
+ <div class="mode-cards">${cards.map(([k,ic,n,sub])=>`<button class="mode-card ${k===ui.mode?"active":""}" data-action="modeCard" data-id="${k}"><span class="mode-icon">${ic}</span><b>${n}</b><span>${sub}</span></button>`).join("")}</div><input id="modeSelect" type="hidden" value="${ui.mode}">
+ <div class="form" style="margin-top:13px"><div class="grid2"><label>你的线路世界<select id="lineSelect">${selectOptions(Object.entries(LINES).map(([k,v])=>[k,v.name]),ui.line)}</select></label><label>本次旅程<select id="scenarioSelect">${selectOptions(Object.entries(SCENARIOS).map(([k,v])=>[k,v.name]),ui.scenario)}</select></label></div><div id="scenarioDescription" class="inline-note">${SCENARIOS[ui.scenario].desc}</div><label>编码时代<select id="eraSelect">${selectOptions([["new","2026-12-28新车次制"],["old","传统 G/D/C 训练制"]],ui.era)}</select></label>
+ <div class="panel-title">值班签到 · 领取你的四枚通行章</div><div class="check-grid"><label class="checkbox"><input type="checkbox" class="startCheck">☷ 运行计划核对</label><label class="checkbox"><input type="checkbox" class="startCheck">◇ 设备/施工状态</label><label class="checkbox"><input type="checkbox" class="startCheck">♡ 客流与旅客协同</label><label class="checkbox"><input type="checkbox" class="startCheck">✓ 我理解这是虚构游戏</label></div><div class="btnrow" style="margin-top:9px">${btn("驶向山海  →","startNew","","","launch-button")}${S.started&&!S.ended?btn("返回旅程","closeModal","","","ghost"):""}${btn("继续存档","import","","","ghost")}</div></div>`,false)
+}
+function gameResultBanner(){let v=statsNow(),goals=gameGoals(),done=goals.filter(g=>g.done).length,stars=S.failed?0:v.score>=85?3:v.score>=65?2:1;return `<div class="medal ${S.ended?"":"still"}"><div class="medal-icon">${S.failed?"!":S.ended?"✦":"◈"}</div><div><h2>${S.failed?"旅程暂时中止":S.ended?"今日旅程 · 结算":"山海旅程 · 进行中"}</h2><p>${"★".repeat(stars)}${"☆".repeat(3-stars)} &nbsp; ${rank()} · ${xp()} XP</p><p>目标 ${done}/${goals.length} · 平安终到 ${v.done} 列 · 旅客服务 ${S.stats.boarded} 人</p></div></div>`}
+const oldStats=statsPage;statsPage=function(){return gameResultBanner()+oldStats()};
+const oldRender=renderAll;
+renderAll=function(force=false){
+ if(!S)return;
+ if(ui.tab!=="game"){const main=$("#main");if(main)main.dataset.game="0";return oldRender(force)}
+ renderTop();if(!force&&document.activeElement?.matches("input,select,textarea"))return;
+ renderNav();let main=$("#main");
+ if(force||main.dataset.game!=="1"||!$("#gameWorld")){main.dataset.game="1";main.innerHTML=gamePage()}
+ else{
+  const set=(id,html)=>{let n=$(id);if(n)n.innerHTML=html};set("#gameHud",gameHudContent());set("#gameTrainLayer",liveTrains());set("#gameRailStatus",railStatusArt());set("#gameStationLabels",stationLabels());set("#gameEventLayer",eventMapLayer());set("#gameTrainsList",gameTrainCards());set("#gameNews",gameNews());
+  const ch=$("#gameChapter");if(ch)ch.textContent=Math.round(clamp((S.time-S.start)/(S.end-S.start),0,1)*100)+"% 班次进度";
+ }
+ $("#right").innerHTML=gameRight();
+ if(S.started&&!S.ended){ui.celebrated??=[];for(let g of gameGoals())if(g.done&&!ui.celebrated.includes(g.id)){ui.celebrated.push(g.id);toast("✦ 目标达成 · "+g.name)}}
+}
+const oldStart=startNew;
+startNew=function(){ui.celebrated=[];oldStart();if(S.started){ui.tab="game";renderAll(true)}}
+showNew=gameTitleScreen;
+NAV.unshift(["game","◈","山海世界"]);
+NAV[1]=["ctc","⌗","调度室 · CTC"];
+ui.tab="game";ui.scenario="sunrise";
+document.addEventListener("click",e=>{
+ const a=e.target.closest("[data-action]");if(!a||a.disabled)return;
+ if(a.dataset.action==="modeCard"){let mode=a.dataset.id;$("#modeSelect").value=mode;let sc={tutorial:"sunrise",sandbox:"normal",exam:"peak",disaster:"disaster"}[mode];$("#scenarioSelect").value=sc;$("#scenarioDescription").textContent=SCENARIOS[sc].desc;document.querySelectorAll(".mode-card").forEach(x=>x.classList.toggle("active",x.dataset.id===mode));}
+ if(a.dataset.action==="gameEvent")gameEventModal(a.dataset.id);
+ if(a.dataset.action==="gameStep"){closeModal();eventStep(ev(a.dataset.id));if(ui.tab!=="commands"){ui.tab="game";renderAll(true)}}
+});
+document.addEventListener("change",e=>{if(e.target.id==="scenarioSelect"){let mode=SCENARIOS[e.target.value]?.mode;if(mode){$("#modeSelect").value=mode;document.querySelectorAll(".mode-card").forEach(x=>x.classList.toggle("active",x.dataset.id===mode))}}});
+// Game initialization, offline.
+
+if(loadSave()){ui.tab="game";ui.select={kind:"station",id:0};ui.line=S.line;ui.mode=S.mode;ui.scenario=S.scenario;ui.era=S.era;renderAll(true);if(!S.started)showNew();else toast(S.ended?"已载入上次完成的班次":"已载入上次本地存档（暂停）")}
+else{newState("jinghu","tutorial","sunrise","new");S.trains.forEach(ensureOD);renderAll(true);showNew()}
+
+</script></body></html>
